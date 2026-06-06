@@ -33,19 +33,7 @@ import subprocess
 import textwrap
 import threading
 import time
-from typing import (
-    Any,
-    Callable,
-    Dict,
-    List,
-    NamedTuple,
-    Optional,
-    Protocol,
-    Sequence,
-    Tuple,
-    TypeVar,
-    Union,
-)
+from typing import Any, Callable, NamedTuple, Protocol, Sequence, TypeVar
 import urllib.request
 
 from cros_utils import cros_paths
@@ -55,8 +43,8 @@ from pgo_tools_rust import pgo_rust
 
 
 T = TypeVar("T")
-Command = Sequence[Union[str, os.PathLike]]
-PathOrStr = Union[str, os.PathLike]
+Command = Sequence[str | os.PathLike]
+PathOrStr = str | os.PathLike
 
 
 class RunStepFn(Protocol):
@@ -70,12 +58,12 @@ class RunStepFn(Protocol):
         self,
         step_name: str,
         step_fn: Callable[[], T],
-        result_from_json: Optional[Callable[[Any], T]] = None,
-        result_to_json: Optional[Callable[[T], Any]] = None,
+        result_from_json: Callable[[Any], T] | None = None,
+        result_to_json: Callable[[T], Any] | None = None,
     ) -> T: ...
 
 
-def get_command_output(command: Command, *args, **kwargs) -> str:
+def get_command_output(command: Command, *args: Any, **kwargs: Any) -> str:
     return subprocess.check_output(
         command, encoding="utf-8", *args, **kwargs
     ).strip()
@@ -107,7 +95,7 @@ MIRROR_PATH = "gs://chromeos-localmirror/distfiles"
 GPG_KEYSERVER = "keyserver.ubuntu.com"
 PGO_RUST = Path(
     "/mnt/host/source"
-    "/src/third_party/toolchain-utils/py/bin/pgo_tools_rust/pgo_rust.py"
+    "/src/third_party/toolchain-utils/py/bin/pgo_tools_rust/pgo_rust"
 )
 # This is the signing key used by upstream Rust as of 2023-08-09.
 # If the project switches to a different key, this will have to be updated.
@@ -136,7 +124,7 @@ class SignatureVerificationError(Exception):
         self.path = path
 
 
-def get_command_output_unchecked(command: Command) -> Tuple[str, str]:
+def get_command_output_unchecked(command: Command) -> tuple[str, str]:
     proc = subprocess.run(
         command,
         check=False,
@@ -154,7 +142,7 @@ class RustVersion(NamedTuple):
     minor: int
     patch: int
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.major}.{self.minor}.{self.patch}"
 
     @staticmethod
@@ -206,7 +194,7 @@ def find_ebuild_for_package(name: str) -> str:
 
 
 def find_ebuild_path(
-    directory: Path, name: str, version: Optional[RustVersion] = None
+    directory: Path, name: str, version: RustVersion | None = None
 ) -> Path:
     """Finds an ebuild in a directory.
 
@@ -241,7 +229,7 @@ def find_ebuild_path(
     return result[0]
 
 
-def parse_commandline_args() -> argparse.Namespace:
+def parse_commandline_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -288,7 +276,7 @@ def parse_commandline_args() -> argparse.Namespace:
         help="If specified, the tool will not upload the CL for review",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.cont and args.restart:
         parser.error("Please select either --continue or --restart")
 
@@ -351,7 +339,7 @@ def update_ebuild_variable_version(
     logging.info("Rust %s updated to %s", variable_name, new_version)
 
 
-def cros_workon(start_or_stop: str, packages: List[str]) -> None:
+def cros_workon(start_or_stop: str, packages: list[str]) -> None:
     """Runs `cros-workon` on the given host packages."""
     subprocess.run(
         ["cros", "workon", "--host", start_or_stop] + packages,
@@ -361,7 +349,7 @@ def cros_workon(start_or_stop: str, packages: List[str]) -> None:
 
 
 def ebuild_actions(
-    package: str, actions: List[str], sudo: bool = False
+    package: str, actions: list[str], sudo: bool = False
 ) -> None:
     ebuild_path_inchroot = find_ebuild_for_package(package)
     cmd = ["ebuild", ebuild_path_inchroot] + actions
@@ -608,11 +596,11 @@ def unmerge_package_if_installed(pkgatom: str) -> None:
 def perform_step(
     state_file: pathlib.Path,
     tmp_state_file: pathlib.Path,
-    completed_steps: Dict[str, Any],
+    completed_steps: dict[str, Any],
     step_name: str,
     step_fn: Callable[[], T],
-    result_from_json: Optional[Callable[[Any], T]] = None,
-    result_to_json: Optional[Callable[[T], Any]] = None,
+    result_from_json: Callable[[Any], T] | None = None,
+    result_to_json: Callable[[T], Any] | None = None,
 ) -> T:
     if step_name in completed_steps:
         logging.info("Skipping previously completed step %s", step_name)
@@ -758,7 +746,7 @@ def find_ebuild_for_rust_version(version: RustVersion) -> Path:
     return find_ebuild_path(rust_path(), "rust", version)
 
 
-def rebuild_packages(workon_packages: List[str]):
+def rebuild_packages(workon_packages: list[str]) -> None:
     """Rebuild packages modified by this script."""
     try:
         run_in_chroot(
@@ -781,7 +769,9 @@ def rebuild_packages(workon_packages: List[str]):
         raise
 
 
-def remove_ebuild_version(path: PathOrStr, name: str, version: RustVersion):
+def remove_ebuild_version(
+    path: PathOrStr, name: str, version: RustVersion
+) -> None:
     """Remove the specified version of an ebuild.
 
     Removes {path}/{name}-{version}.ebuild and {path}/{name}-{version}-*.ebuild
@@ -880,7 +870,9 @@ def create_new_commit(rust_version: RustVersion) -> None:
     )
 
 
-def run_in_chroot(cmd: Command, *args, **kwargs) -> subprocess.CompletedProcess:
+def run_in_chroot(
+    cmd: Command, *args: Any, **kwargs: Any
+) -> subprocess.CompletedProcess:
     """Runs a command in the ChromiumOS chroot.
 
     This takes the same arguments as subprocess.run(). By default,
@@ -960,24 +952,24 @@ def sudo_keepalive() -> None:
     threading.Thread(target=sudo_keepalive_loop, daemon=True).start()
 
 
-def main() -> None:
+def main(argv: list[str]) -> None:
     chroot.VerifyOutsideChroot()
     logging.basicConfig(level=logging.INFO)
-    args = parse_commandline_args()
+    args = parse_commandline_args(argv)
     state_file = pathlib.Path(args.state_file)
     tmp_state_file = state_file.with_suffix(".tmp")
 
     try:
         with state_file.open(encoding="utf-8") as f:
-            completed_steps = json.load(f)
+            completed_steps: dict[str, Any] = json.load(f)
     except FileNotFoundError:
         completed_steps = {}
 
     def run_step(
         step_name: str,
         step_fn: Callable[[], T],
-        result_from_json: Optional[Callable[[Any], T]] = None,
-        result_to_json: Optional[Callable[[T], Any]] = None,
+        result_from_json: Callable[[Any], T] | None = None,
+        result_to_json: Callable[[T], Any] | None = None,
     ) -> T:
         return perform_step(
             state_file,

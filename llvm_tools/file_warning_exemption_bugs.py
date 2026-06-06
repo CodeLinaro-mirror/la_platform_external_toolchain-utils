@@ -14,6 +14,7 @@ run outside of the chroot to file all of the bugs.
 """
 
 import argparse
+import itertools
 import json
 import logging
 import multiprocessing.pool
@@ -22,7 +23,7 @@ import re
 import subprocess
 import sys
 import textwrap
-from typing import Dict, Generator, List, Optional, Set, Tuple
+from typing import Any, Generator
 
 from cros_utils import bugs
 from cros_utils import cros_paths
@@ -54,7 +55,7 @@ CROS_EBUILD_PLATFORM_SUBDIR_RE = re.compile(
 CROS_WORKON_SUBTREE_RE = re.compile("CROS_WORKON_SUBTREE=['\"]([^'\"]+)['\"]")
 
 
-def pluralize(num: int, s: str, **kwargs) -> str:
+def pluralize(num: int, s: str, **kwargs: Any) -> str:
     """A correct-enough-for-this-script function to make strings plural.
 
     Examples:
@@ -78,12 +79,12 @@ class RepoList:
           "src/third_party/llvm-project"
     """
 
-    def __init__(self, cros_root: Path, remote_to_local_map: Dict[str, str]):
+    def __init__(self, cros_root: Path, remote_to_local_map: dict[str, str]):
         self._cros_root = cros_root
         self._remote_to_local = remote_to_local_map
 
     @classmethod
-    def new_from_repo(cls, cros_root: Path):
+    def new_from_repo(cls, cros_root: Path) -> "RepoList":
         # TODO: Ew
         repo_list = subprocess.run(
             ("repo", "list"),
@@ -104,7 +105,7 @@ class RepoList:
 
         return cls(cros_root, remote_to_local)
 
-    def lookup_local_path(self, lookup_path: str) -> Optional[Path]:
+    def lookup_local_path(self, lookup_path: str) -> Path | None:
         longest_match = None
         for remote_path in self._remote_to_local:
             if not lookup_path.startswith(remote_path):
@@ -125,11 +126,11 @@ def format_warning_bug_body(
     exemption_file_name: str,
     crostc_contact: str,
     package: warning_exemption.Package,
-    warnings: List[str],
-    builders: List[warning_exemption.Builder],
+    warnings: list[str],
+    builders: list[warning_exemption.Builder],
 ) -> str:
     """Returns a suitable body for the given bug."""
-    pieces: List[str] = []
+    pieces: list[str] = []
 
     if len(warnings) == 1:
         pieces += (
@@ -177,33 +178,6 @@ def format_warning_bug_body(
     return "".join(pieces)
 
 
-def format_bug(
-    *,
-    title: str,
-    body: str,
-    component: int,
-    assignee: Optional[str],
-    parent: int,
-    priority: int = 2,
-) -> str:
-    """Turns args into a `bugged`-compatible bug report."""
-    bug_pieces = [title, "\n\n", body, "\n\n"]
-    metadata = [
-        ("COMPONENT", str(component)),
-        ("TYPE", "INTERNAL_CLEANUP"),
-        ("PRIORITY", f"P{priority}"),
-        ("SEVERITY", "S2"),
-    ]
-
-    if assignee:
-        metadata.append(("ASSIGNEE", assignee))
-
-    bug_pieces += (f"{key}={val}\n" for key, val in metadata)
-    # PARENT does not support `=`, only `+=` and `-=`. Handle that here.
-    bug_pieces.append(f"PARENT+={parent}\n")
-    return "".join(bug_pieces)
-
-
 def parse_input_yaml(input_yaml: Path) -> warning_exemption.YamlFile:
     with input_yaml.open(encoding="utf-8") as f:
         return warning_exemption.YamlFile.from_yaml(yaml.safe_load(f))
@@ -211,7 +185,7 @@ def parse_input_yaml(input_yaml: Path) -> warning_exemption.YamlFile:
 
 def scrape_component_from_dir_metadata_file(
     file_contents: str,
-) -> Optional[int]:
+) -> int | None:
     # dirmd is a tool offered by `depot_tools`, and should be available inside
     # of the chroot. It helpfully converts these files to JSON.
     raw_metadata = json.loads(
@@ -262,14 +236,10 @@ def find_ebuild_dir_metadata_candidates(
         if not d.exists():
             return
 
-        while True:
-            yield d
-            if (d / ".git").exists():
+        for p in itertools.chain([d], d.parents):
+            yield p
+            if (p / ".git").exists():
                 break
-            d = d.parent
-
-            # This should never break out of `.repo`, but just in case...
-            assert d != d.root, "Somehow this got to /?"
 
     # Bundle of heuristics to find a DIR_METADATA file.
     #
@@ -333,7 +303,7 @@ def find_ebuild_dir_metadata_candidates(
 def try_read_dir_metadata_component_for_ebuild(
     repo_list: RepoList,
     ebuild_path: Path,
-) -> Optional[int]:
+) -> int | None:
     for try_dir in find_ebuild_dir_metadata_candidates(repo_list, ebuild_path):
         logging.debug("dirmd: trying %s for %s", try_dir, ebuild_path)
         try:
@@ -350,7 +320,7 @@ def resolve_package_component(
     cros_root: Path,
     repo_list: RepoList,
     package: warning_exemption.Package,
-) -> Optional[int]:
+) -> int | None:
     """Resolves a buganizer component for a package."""
     logging.info("Resolving %s to a specific ebuild...", package)
     equery = subprocess.run(
@@ -390,8 +360,8 @@ def resolve_package_component(
 def resolve_all_package_components(
     cros_root: Path,
     repo_list: RepoList,
-    packages: List[warning_exemption.Package],
-) -> List[Optional[int]]:
+    packages: list[warning_exemption.Package],
+) -> list[int | None]:
     """Resolves buganizer components for all given packages."""
     # resolve_package_component takes multiple seconds, mostly in subprocesses.
     # Threads cheaply allow for massive speedups.
@@ -404,9 +374,9 @@ def format_bug_from_package_warnings(
     exemption_file_name: str,
     parent_bug: int,
     crostc_contact: str,
-    severe_warnings: Set[str],
+    severe_warnings: set[str],
     package_warnings: warning_exemption.YamlPackageWarnings,
-    component: Optional[int],
+    component: int | None,
 ) -> str:
     warnings = package_warnings.warning_names
     package = package_warnings.package
@@ -421,7 +391,7 @@ def format_bug_from_package_warnings(
         title += " is"
     title += f" being suppressed in {package}"
 
-    return format_bug(
+    return bugs.format_bug(
         title=title,
         body=format_warning_bug_body(
             exemption_file_name,
@@ -440,13 +410,13 @@ def format_bug_from_package_warnings(
 def format_bug_for_mage_followup(
     parent_bug: int,
     crostc_contact: str,
-    per_package_warnings: List[warning_exemption.YamlPackageWarnings],
-    frozen_per_package_warnings: List[warning_exemption.YamlPackageWarnings],
-) -> Optional[str]:
+    per_package_warnings: list[warning_exemption.YamlPackageWarnings],
+    frozen_per_package_warnings: list[warning_exemption.YamlPackageWarnings],
+) -> str | None:
     def extract_warning_set(
-        warning_list: List[warning_exemption.YamlPackageWarnings],
-    ) -> Set[Tuple[warning_exemption.Package, str]]:
-        result: Set[Tuple[warning_exemption.Package, str]] = set()
+        warning_list: list[warning_exemption.YamlPackageWarnings],
+    ) -> set[tuple[warning_exemption.Package, str]]:
+        result: set[tuple[warning_exemption.Package, str]] = set()
         for package_warnings in warning_list:
             result.update(
                 (package_warnings.package, x)
@@ -481,7 +451,7 @@ def format_bug_for_mage_followup(
         "Please follow up on these as appropriate, then close this bug out.",
     )
 
-    return format_bug(
+    return bugs.format_bug(
         title=title,
         body="\n".join(body_lines),
         component=bugs.INTERNAL_CROSTC_COMPONENT,
@@ -490,7 +460,7 @@ def format_bug_for_mage_followup(
     )
 
 
-def parse_args(argv: List[str]) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -537,7 +507,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return opts
 
 
-def verify_chroot_exists(chromeos_root: Path):
+def verify_chroot_exists(chromeos_root: Path) -> None:
     logging.info(
         "Verifying that `sudo` credentials are fresh (this may prompt for "
         "your password)."
@@ -558,7 +528,7 @@ def verify_chroot_exists(chromeos_root: Path):
     logging.info("OK")
 
 
-def main(argv: List[str]) -> None:
+def main(argv: list[str]) -> None:
     # This script uses repo, which is not supported within the chroot.
     chroot.VerifyOutsideChroot()
     cros_root = cros_paths.script_chromiumos_checkout_or_exit()
@@ -642,7 +612,3 @@ def main(argv: List[str]) -> None:
         "bash -c 'for x in *; do bugged create --format=markdown < ${x} || "
         "break; done'"
     )
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

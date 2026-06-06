@@ -18,23 +18,24 @@ size (or worse). See crbug.com/1005023 and crbug.com/916130.
 
 import argparse
 import re
+from typing import Iterable, Iterator, TextIO
 
 
-def _remove_indirect_call_targets(lines):
+def _remove_indirect_call_targets(lines: Iterable[str]) -> Iterator[str]:
     # Lines with indirect call targets look like:
     #   1.1: 1234 foo:111 bar:122
     #
     # Where 1.1 is the line info/discriminator, 1234 is the total number of
-    # samples seen for that line/discriminator, foo:111 is "111 of the calls here
-    # went to foo," and bar:122 is "122 of the calls here went to bar."
+    # samples seen for that line/discriminator, foo:111 is "111 of the calls
+    # here went to foo," and bar:122 is "122 of the calls here went to bar."
     call_target_re = re.compile(
         r"""
-      ^\s+                    # Top-level lines are function records.
-      \d+(?:\.\d+)?:          # Line info/discriminator
+      ^\s+                  # Top-level lines are function records.
+      \d+(?:\.\d+)?:        # Line info/discriminator
       \s+
-      \d+                     # Total sample count
+      \d+                   # Total sample count
       \s+
-      ((?:[^\s:]+:\d+\s*)+)   # Indirect call target(s)
+      ((?:[^\s:]+:\d+\s*)+) # Indirect call target(s)
       $
   """,
         re.VERBOSE,
@@ -52,12 +53,12 @@ def _remove_indirect_call_targets(lines):
         yield line[:group_start].rstrip() + "\n"
 
 
-def run(input_stream, output_stream):
+def run(input_stream: Iterable[str], output_stream: TextIO) -> None:
     for line in _remove_indirect_call_targets(input_stream):
         output_stream.write(line)
 
 
-def main():
+def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -72,8 +73,8 @@ def main():
         default="/dev/stdout",
         help="File to write to. Defaults to stdout.",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    with open(args.input) as stdin:
-        with open(args.output, "w") as stdout:
+    with open(args.input, encoding="utf-8") as stdin:
+        with open(args.output, "w", encoding="utf-8") as stdout:
             run(stdin, stdout)

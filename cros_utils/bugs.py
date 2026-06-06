@@ -9,13 +9,17 @@ import enum
 import json
 import os
 import threading
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
+
+from cros_utils import gs
 
 
+# Android > Android OS & Apps > Toolchain > LLVM
+INTERNAL_ANDROID_COMPONENT = 117395
 # ChromeOS > Infra > Toolchain
 INTERNAL_CROSTC_COMPONENT = 1034879
 
-X20_PATH = "/google/data/rw/teams/c-compiler-chrome/prod_bugs"
+GS_PATH = "gs://crostc-chrotomation-dev-artifacts/prod_bugs/requests"
 
 # List of 'well-known' bug numbers to tag as parents.
 RUST_MAINTENANCE_METABUG = 322195383
@@ -53,13 +57,13 @@ class _FileNameGenerator:
     # we add to it in `generate_json_file_name`.
     _ENTROPY_STR_SIZE = len(str(2 * _MAX_OS_ENTROPY_VALUE))
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock = threading.Lock()
         self._entropy = int.from_bytes(
             os.getrandom(self._RANDOM_BYTES), byteorder="little", signed=False
         )
 
-    def generate_json_file_name(self, now: datetime.datetime):
+    def generate_json_file_name(self, now: datetime.datetime) -> str:
         with self._lock:
             my_entropy = self._entropy
             self._entropy += 1
@@ -75,29 +79,35 @@ _GLOBAL_NAME_GENERATOR = _FileNameGenerator()
 
 def _WriteBugJSONFile(
     object_type: str,
-    json_object: Dict[str, Any],
-    directory: Optional[Union[os.PathLike, str]],
-):
+    json_object: dict[str, Any],
+    local_directory: os.PathLike | str | None,
+) -> str:
     """Writes a JSON file to `directory` with the given bug-ish object.
 
     Args:
         object_type: name of the object we're writing.
         json_object: object to write.
-        directory: the directory to write to. Uses X20_PATH if None.
+        local_directory: the directory to write to. Uploads to gs if None.
     """
     final_object = {
         "type": object_type,
         "value": json_object,
     }
 
-    if directory is None:
-        directory = X20_PATH
-
     now = datetime.datetime.now(tz=datetime.timezone.utc)
-    file_path = os.path.join(
-        directory, _GLOBAL_NAME_GENERATOR.generate_json_file_name(now)
-    )
+    file_name = _GLOBAL_NAME_GENERATOR.generate_json_file_name(now)
+
+    if local_directory is None:
+        file_path = os.path.join(GS_PATH, file_name)
+        with gs.streaming_encoded_upload_to(file_path) as sink:
+            json.dump(final_object, sink)
+        return file_path
+
+    file_path = os.path.join(local_directory, file_name)
     temp_path = file_path + ".in_progress"
+    # N.B., the atomicity guarantees here are important; tools like `runcron.py`
+    # - which may be running concurrently with this process - assume that all
+    # files ending in `*.json` are ready to be uploaded.
     try:
         with open(temp_path, "w", encoding="utf-8") as f:
             json.dump(final_object, f)
@@ -105,12 +115,13 @@ def _WriteBugJSONFile(
     except:
         os.remove(temp_path)
         raise
+
     return file_path
 
 
 def AppendToExistingBug(
-    bug_id: int, body: str, directory: Optional[os.PathLike] = None
-):
+    bug_id: int, body: str, local_directory: os.PathLike | None = None
+) -> None:
     """Sends a reply to an existing bug."""
     _WriteBugJSONFile(
         "AppendToExistingBugRequest",
@@ -118,7 +129,7 @@ def AppendToExistingBug(
             "body": body,
             "bug_id": bug_id,
         },
-        directory,
+        local_directory,
     )
 
 
@@ -126,11 +137,11 @@ def CreateNewBug(
     component_id: int,
     title: str,
     body: str,
-    assignee: Optional[str] = None,
-    cc: Optional[List[str]] = None,
-    directory: Optional[os.PathLike] = None,
+    assignee: str | None = None,
+    cc: list[str] | None = None,
+    local_directory: os.PathLike | None = None,
     parent_bug: int = 0,
-):
+) -> None:
     """Sends a request to create a new bug.
 
     Args:
@@ -142,8 +153,8 @@ def CreateNewBug(
             "well-known" assignee (detective, mage).
         cc: A list of emails to add to the CC list. Must either be an email
             address, or a "well-known" individual (detective, mage).
-        directory: The directory to write the report to. Defaults to our x20
-            bugs directory.
+        local_directory: The directory to write the report to. If None, it
+            uploads to gs instead.
         parent_bug: The parent bug number for this bug. If none should be
             specified, pass the value 0.
     """
@@ -162,7 +173,7 @@ def CreateNewBug(
     if parent_bug:
         obj["parent_bug"] = parent_bug
 
-    _WriteBugJSONFile("FileNewBugRequest", obj, directory)
+    _WriteBugJSONFile("FileNewBugRequest", obj, local_directory)
 
 
 def SendCronjobLog(
@@ -170,9 +181,9 @@ def SendCronjobLog(
     failed: bool,
     message: str,
     turndown_time_hours: int = 0,
-    directory: Optional[os.PathLike] = None,
+    local_directory: os.PathLike | None = None,
     parent_bug: int = 0,
-):
+) -> None:
     """Sends the record of a cronjob to our bug infra.
 
     Args:
@@ -185,8 +196,8 @@ def SendCronjobLog(
             down if more than `turndown_time_hours` pass without a report of
             success or failure. If zero, this job will not automatically be
             turned down.
-        directory: The directory to write the report to. Defaults to our x20
-            bugs directory.
+        local_directory: The directory to write the report to. If None, it
+            uploads to gs instead.
         parent_bug: The parent bug number for the bug filed for this cronjob,
             if any. If none should be specified, pass the value 0.
     """
@@ -202,4 +213,31 @@ def SendCronjobLog(
     if parent_bug:
         json_object["parent_bug"] = parent_bug
 
-    _WriteBugJSONFile("CronjobUpdate", json_object, directory)
+    _WriteBugJSONFile("CronjobUpdate", json_object, local_directory)
+
+
+def format_bug(
+    title: str,
+    body: str,
+    component: int,
+    parent: int,
+    assignee: str | None = None,
+    priority: int = 2,
+    severity: int = 2,
+) -> str:
+    """Turns args into a `bugged`-compatible bug report."""
+    bug_pieces = [title, "\n\n", body, "\n\n"]
+    metadata = [
+        ("COMPONENT", str(component)),
+        ("TYPE", "INTERNAL_CLEANUP"),
+        ("PRIORITY", f"P{priority}"),
+        ("SEVERITY", f"S{severity}"),
+    ]
+
+    if assignee:
+        metadata.append(("ASSIGNEE", assignee))
+
+    bug_pieces.extend(f"{key}={val}\n" for key, val in metadata)
+    # PARENT does not support `=`, only `+=` and `-=`. Handle that here.
+    bug_pieces.append(f"PARENT+={parent}\n")
+    return "".join(bug_pieces)

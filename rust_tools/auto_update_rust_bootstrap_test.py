@@ -24,7 +24,9 @@ class Test(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tempdir)
         return tempdir
 
-    def test_ebuild_linking_logic_handles_direct_relative_symlinks(self):
+    def test_ebuild_linking_logic_handles_direct_relative_symlinks(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         target = tempdir / "target.ebuild"
         target.touch()
@@ -33,7 +35,9 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.is_ebuild_linked_to_in_dir(target)
         )
 
-    def test_ebuild_linking_logic_handles_direct_absolute_symlinks(self):
+    def test_ebuild_linking_logic_handles_direct_absolute_symlinks(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         target = tempdir / "target.ebuild"
         target.touch()
@@ -42,7 +46,9 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.is_ebuild_linked_to_in_dir(target)
         )
 
-    def test_ebuild_linking_logic_handles_indirect_relative_symlinks(self):
+    def test_ebuild_linking_logic_handles_indirect_relative_symlinks(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         target = tempdir / "target.ebuild"
         target.touch()
@@ -53,7 +59,7 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.is_ebuild_linked_to_in_dir(target)
         )
 
-    def test_ebuild_linking_logic_handles_broken_symlinks(self):
+    def test_ebuild_linking_logic_handles_broken_symlinks(self) -> None:
         tempdir = self.make_tempdir()
         target = tempdir / "target.ebuild"
         target.touch()
@@ -62,7 +68,7 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.is_ebuild_linked_to_in_dir(target)
         )
 
-    def test_ebuild_linking_logic_only_steps_through_one_symlink(self):
+    def test_ebuild_linking_logic_only_steps_through_one_symlink(self) -> None:
         tempdir = self.make_tempdir()
         target = tempdir / "target.ebuild"
         target.symlink_to("doesnt_exist.ebuild")
@@ -71,13 +77,13 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.is_ebuild_linked_to_in_dir(target)
         )
 
-    def test_version_has_prebuilt_detection_works(self):
+    def test_version_has_prebuilt_detection_works_when_disabled(self) -> None:
         ebuild_contents = textwrap.dedent(
-            """\
+            """
             # Some copyright
             FOO=bar
             # Comment about this cool var
-            THIS_VERSION_HAS_PREBUILT=     # a comment
+            THIS_VERSION_PREBUILT_NAME=    # a comment
 
             # Another comment for posterity
             """
@@ -88,41 +94,61 @@ class Test(unittest.TestCase):
             )
         )
 
-    def test_version_has_prebuilt_modification_works(self):
+    def test_version_has_prebuilt_detection_works_when_enabled(self) -> None:
         ebuild_contents = textwrap.dedent(
-            """\
+            """
             # Some copyright
             FOO=bar
             # Comment about this cool var
-            THIS_VERSION_HAS_PREBUILT=     # a comment
+            THIS_VERSION_PREBUILT_NAME=foo    # a comment
+
+            # Another comment for posterity
+            """
+        )
+        self.assertTrue(
+            auto_update_rust_bootstrap.is_rust_bootstrap_using_prebuilts(
+                ebuild_contents
+            )
+        )
+
+    def test_version_has_prebuilt_modification_works(self) -> None:
+        ebuild_contents = textwrap.dedent(
+            """
+            # Some copyright
+            FOO=bar
+            # Comment about this cool var
+            THIS_VERSION_PREBUILT_NAME=    # a comment
             # Another comment for posterity
             """
         )
         with_set_has_ebuild = (
             auto_update_rust_bootstrap.set_rust_bootstrap_prebuilt_use(
                 ebuild_contents,
-                use_prebuilts=True,
+                prebuilt_name="foo",
             )
         )
         self.assertIn(
-            "THIS_VERSION_HAS_PREBUILT=1     # a comment\n", with_set_has_ebuild
+            "THIS_VERSION_PREBUILT_NAME=foo    # a comment\n",
+            with_set_has_ebuild,
         )
 
         with_unset_has_ebuild = (
             auto_update_rust_bootstrap.set_rust_bootstrap_prebuilt_use(
                 ebuild_contents,
-                use_prebuilts=False,
+                prebuilt_name=None,
             )
         )
         self.assertEqual(ebuild_contents, with_unset_has_ebuild)
 
-    def test_version_has_prebuilt_modification_works_without_comment(self):
+    def test_version_has_prebuilt_modification_works_without_comment(
+        self,
+    ) -> None:
         ebuild_contents = textwrap.dedent(
-            """\
+            """
             # Some copyright
             FOO=bar
             # Comment about this cool var
-            THIS_VERSION_HAS_PREBUILT=
+            THIS_VERSION_PREBUILT_NAME=
 
             # Another comment for posterity
             """
@@ -130,18 +156,18 @@ class Test(unittest.TestCase):
         with_set_has_ebuild = (
             auto_update_rust_bootstrap.set_rust_bootstrap_prebuilt_use(
                 ebuild_contents,
-                use_prebuilts=True,
+                prebuilt_name="foo",
             )
         )
-        self.assertIn("THIS_VERSION_HAS_PREBUILT=1", with_set_has_ebuild)
+        self.assertIn("THIS_VERSION_PREBUILT_NAME=foo", with_set_has_ebuild)
 
-    def test_version_has_prebuilt_unsetting_works_with_comment(self):
+    def test_version_has_prebuilt_unsetting_works_with_comment(self) -> None:
         ebuild_contents = textwrap.dedent(
-            """\
+            """
             # Some copyright
             FOO=bar
             # Comment about this cool var
-            THIS_VERSION_HAS_PREBUILT=" 1" # baz
+            THIS_VERSION_PREBUILT_NAME=foo.tbz2 # qux
 
             # Another comment for posterity
             """
@@ -149,12 +175,12 @@ class Test(unittest.TestCase):
         with_set_has_ebuild = (
             auto_update_rust_bootstrap.set_rust_bootstrap_prebuilt_use(
                 ebuild_contents,
-                use_prebuilts=False,
+                prebuilt_name=None,
             )
         )
-        self.assertIn("THIS_VERSION_HAS_PREBUILT= # baz", with_set_has_ebuild)
+        self.assertIn("THIS_VERSION_PREBUILT_NAME= # qux", with_set_has_ebuild)
 
-    def test_set_rust_bootstrap_prior_version_works(self):
+    def test_set_rust_bootstrap_prior_version_works(self) -> None:
         ebuild_contents = textwrap.dedent(
             """\
             # Some copyright
@@ -178,7 +204,9 @@ class Test(unittest.TestCase):
         )
         self.assertIn('PRIOR_RUST_BOOTSTRAP_VERSION="1.2.3"', with_update)
 
-    def test_collect_ebuilds_by_version_ignores_old_versions_and_9999(self):
+    def test_collect_ebuilds_by_version_ignores_old_versions_and_9999(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         ebuild_170 = tempdir / "rust-bootstrap-1.70.0.ebuild"
         ebuild_170.touch()
@@ -208,7 +236,7 @@ class Test(unittest.TestCase):
             ],
         )
 
-    def test_ebuild_version_parsing_works(self):
+    def test_ebuild_version_parsing_works(self) -> None:
         self.assertEqual(
             auto_update_rust_bootstrap.parse_ebuild_version(
                 "rust-bootstrap-1.70.0-r2.ebuild"
@@ -232,7 +260,7 @@ class Test(unittest.TestCase):
                 "rust-bootstrap-2.80.3_pre1234.ebuild"
             )
 
-    def test_raw_ebuild_version_parsing_works(self):
+    def test_raw_ebuild_version_parsing_works(self) -> None:
         self.assertEqual(
             auto_update_rust_bootstrap.parse_raw_ebuild_version("1.70.0-r2"),
             auto_update_rust_bootstrap.EbuildVersion(
@@ -243,7 +271,9 @@ class Test(unittest.TestCase):
         with self.assertRaises(ValueError):
             auto_update_rust_bootstrap.parse_ebuild_version("2.80.3_pre1234")
 
-    def test_ensure_newest_version_does_nothing_if_no_new_rust_version(self):
+    def test_ensure_newest_version_does_nothing_if_no_new_rust_version(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -254,14 +284,19 @@ class Test(unittest.TestCase):
 
         self.assertFalse(
             auto_update_rust_bootstrap.maybe_add_new_rust_bootstrap_version(
-                tempdir, rust_bootstrap, dry_run=True
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
+                dry_run=True,
             )
         )
 
-    @mock.patch.object(auto_update_rust_bootstrap, "update_ebuild_manifest")
+    @mock.patch.object(
+        auto_update_rust_bootstrap, "update_ebuild_manifest_in_chroot"
+    )
     def test_ensure_newest_version_upgrades_rust_bootstrap_properly(
-        self, update_ebuild_manifest
-    ):
+        self, update_ebuild_manifest_in_chroot: mock.MagicMock
+    ) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -271,11 +306,11 @@ class Test(unittest.TestCase):
         rust_bootstrap_1_70 = rust_bootstrap / "rust-bootstrap-1.70.0-r2.ebuild"
 
         rust_bootstrap_contents = textwrap.dedent(
-            """\
+            """
             # Some copyright
             FOO=bar
 
-            THIS_VERSION_HAS_PREBUILT=1
+            THIS_VERSION_PREBUILT_NAME=foo
             PRIOR_RUST_BOOTSTRAP_VERSION="1.69.0"
             """
         )
@@ -285,10 +320,14 @@ class Test(unittest.TestCase):
 
         self.assertTrue(
             auto_update_rust_bootstrap.maybe_add_new_rust_bootstrap_version(
-                tempdir, rust_bootstrap, dry_run=False, commit=False
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
+                dry_run=False,
+                commit=False,
             )
         )
-        update_ebuild_manifest.assert_called_once()
+        update_ebuild_manifest_in_chroot.assert_called_once()
         rust_bootstrap_1_71 = rust_bootstrap / "rust-bootstrap-1.71.0.ebuild"
 
         self.assertTrue(
@@ -297,7 +336,7 @@ class Test(unittest.TestCase):
         )
         new_contents = rust_bootstrap_1_71.read_text(encoding="utf-8")
         self.assertIn(
-            "THIS_VERSION_HAS_PREBUILT=\n",
+            "THIS_VERSION_PREBUILT_NAME=\n",
             new_contents,
         )
         self.assertIn(
@@ -305,7 +344,9 @@ class Test(unittest.TestCase):
             new_contents,
         )
 
-    def test_version_deletion_does_nothing_if_all_versions_are_needed(self):
+    def test_version_deletion_does_nothing_if_all_versions_are_needed(
+        self,
+    ) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -316,11 +357,14 @@ class Test(unittest.TestCase):
 
         self.assertFalse(
             auto_update_rust_bootstrap.maybe_delete_old_rust_bootstrap_ebuilds(
-                tempdir, rust_bootstrap, dry_run=True
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
+                dry_run=True,
             )
         )
 
-    def test_version_deletion_ignores_newer_than_needed_versions(self):
+    def test_version_deletion_ignores_newer_than_needed_versions(self) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -333,12 +377,19 @@ class Test(unittest.TestCase):
 
         self.assertFalse(
             auto_update_rust_bootstrap.maybe_delete_old_rust_bootstrap_ebuilds(
-                tempdir, rust_bootstrap, dry_run=True
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
+                dry_run=True,
             )
         )
 
-    @mock.patch.object(auto_update_rust_bootstrap, "update_ebuild_manifest")
-    def test_version_deletion_deletes_old_files(self, update_ebuild_manifest):
+    @mock.patch.object(
+        auto_update_rust_bootstrap, "update_ebuild_manifest_in_chroot"
+    )
+    def test_version_deletion_deletes_old_files(
+        self, update_ebuild_manifest_in_chroot: mock.MagicMock
+    ) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -372,13 +423,14 @@ class Test(unittest.TestCase):
 
         self.assertTrue(
             auto_update_rust_bootstrap.maybe_delete_old_rust_bootstrap_ebuilds(
-                tempdir,
-                rust_bootstrap,
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
                 dry_run=False,
                 commit=False,
             )
         )
-        update_ebuild_manifest.assert_called_once()
+        update_ebuild_manifest_in_chroot.assert_called_once()
 
         self.assertFalse(bootstrap_1_68_symlink.exists())
         self.assertFalse(bootstrap_1_68_symlink_abs.exists())
@@ -386,7 +438,7 @@ class Test(unittest.TestCase):
         self.assertFalse(bootstrap_1_69_symlink.exists())
         self.assertTrue(needed_rust_bootstrap.exists())
 
-    def test_version_deletion_raises_when_old_file_has_dep(self):
+    def test_version_deletion_raises_when_old_file_has_dep(self) -> None:
         tempdir = self.make_tempdir()
         rust = tempdir / "rust"
         rust.mkdir()
@@ -403,10 +455,13 @@ class Test(unittest.TestCase):
             auto_update_rust_bootstrap.OldEbuildIsLinkedToError
         ):
             auto_update_rust_bootstrap.maybe_delete_old_rust_bootstrap_ebuilds(
-                tempdir, rust_bootstrap, dry_run=True
+                chromiumos_overlay=tempdir,
+                chromiumos_checkout=tempdir,
+                rust_bootstrap_dir=rust_bootstrap,
+                dry_run=True,
             )
 
-    def test_prebuilt_commit_message_generation_with_one_update(self):
+    def test_prebuilt_commit_message_generation_with_one_update(self) -> None:
         msg = auto_update_rust_bootstrap.build_commit_message_for_new_prebuilts(
             [
                 (
@@ -429,7 +484,9 @@ class Test(unittest.TestCase):
             ),
         )
 
-    def test_prebuilt_commit_message_generation_with_multiple_updates(self):
+    def test_prebuilt_commit_message_generation_with_multiple_updates(
+        self,
+    ) -> None:
         msg = auto_update_rust_bootstrap.build_commit_message_for_new_prebuilts(
             [
                 (

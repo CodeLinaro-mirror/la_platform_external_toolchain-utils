@@ -20,7 +20,7 @@ import contextlib
 import logging
 import subprocess
 import sys
-from typing import List
+from typing import Iterator
 
 from cros_utils import cros_paths
 from llvm_tools import chroot
@@ -30,7 +30,7 @@ from llvm_tools import patch_utils
 
 
 @contextlib.contextmanager
-def llvm_checked_out_to(checkout_sha: str):
+def llvm_checked_out_to(checkout_sha: str) -> Iterator[None]:
     """Checks out LLVM to `checkout_sha`, if necessary.
 
     Restores LLVM to the prior SHA when exited.
@@ -90,7 +90,7 @@ def resolve_llvm_sha(llvm_next: bool) -> str:
     return hash_obj.GetCrOSCurrentLLVMHash(cros_paths.CHROOT_SOURCE_ROOT)
 
 
-def main(argv: List[str]) -> None:
+def main(argv: list[str]) -> None:
     chroot.VerifyInsideChroot()
 
     logging.basicConfig(

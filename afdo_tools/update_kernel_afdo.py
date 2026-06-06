@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Iterable
 
 from cros_utils import cros_paths
 from cros_utils import git_utils
@@ -59,7 +59,7 @@ class KernelVersion:
     major: int
     minor: int
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.major}.{self.minor}"
 
     @classmethod
@@ -73,7 +73,7 @@ class KernelVersion:
 ARM_KERNEL_5_15 = (Arch.ARM, KernelVersion(5, 15))
 
 # Versions that rolling should be skipped on, for one reason or another.
-SKIPPED_VERSIONS: Dict[int, Iterable[Tuple[Arch, KernelVersion]]] = {
+SKIPPED_VERSIONS: dict[int, Iterable[tuple[Arch, KernelVersion]]] = {
     # Kernel tracing was disabled on ARM in 114, b/275560674
     114: (ARM_KERNEL_5_15,),
     115: (ARM_KERNEL_5_15,),
@@ -96,7 +96,7 @@ class ProfileSelectionInfo:
     max_profile_age: datetime.timedelta
 
 
-def get_parser():
+def get_parser() -> argparse.ArgumentParser:
     """Returns an argument parser for this script."""
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -175,13 +175,13 @@ def git_fetch(git_dir: Path) -> None:
 class ArchUpdateConfig:
     """The AFDO update config for one architecture."""
 
-    versions_to_track: List[KernelVersion]
+    versions_to_track: list[KernelVersion]
     metadata_file: Path
 
 
 def read_update_cfg_file(
     toolchain_utils: Path, file_path: Path
-) -> Dict[Arch, ArchUpdateConfig]:
+) -> dict[Arch, ArchUpdateConfig]:
     """Reads `update_kernel_afdo.cfg`."""
     # These files were originally meant to be `source`d in bash, and are very
     # simple. These are read from branches, so we'd need cherry-picks to go
@@ -231,13 +231,13 @@ class KernelGsProfile:
     _FILE_NAME_PARSE_RE = re.compile(r"R(\d+)-(\d+\.\d+)-(\d+)(\..+\..+)")
 
     @property
-    def file_name_no_suffix(self):
+    def file_name_no_suffix(self) -> str:
         return (
             f"R{self.release_number}-{self.chrome_build}-{self.cwp_timestamp}"
         )
 
     @property
-    def file_name(self):
+    def file_name(self) -> str:
         return f"{self.file_name_no_suffix}{self.suffix}"
 
     @classmethod
@@ -260,11 +260,11 @@ class KernelGsProfile:
 class KernelProfileFetcher:
     """Fetches kernel profiles from gs://. Caches results."""
 
-    def __init__(self):
-        self._cached_results: Dict[str, List[KernelGsProfile]] = {}
+    def __init__(self) -> None:
+        self._cached_results: dict[str, list[KernelGsProfile]] = {}
 
     @classmethod
-    def _fetch_impl(cls, gs_url: str) -> List[KernelGsProfile]:
+    def _fetch_impl(cls, gs_url: str) -> list[KernelGsProfile]:
         results = []
         for gs_entry in gs.ls(gs_url):
             profile_name = os.path.basename(gs_entry.gs_path)
@@ -282,7 +282,7 @@ class KernelProfileFetcher:
             )
         return results
 
-    def fetch(self, gs_url: str) -> List[KernelGsProfile]:
+    def fetch(self, gs_url: str) -> list[KernelGsProfile]:
         cached = self._cached_results.get(gs_url)
         if cached is None:
             logging.info("Fetching profiles from %s...", gs_url)
@@ -301,7 +301,7 @@ def find_newest_afdo_artifact(
     arch: Arch,
     kernel_version: KernelVersion,
     release_number: int,
-) -> Optional[KernelGsProfile]:
+) -> KernelGsProfile | None:
     """Returns info about the latest AFDO artifact for the given parameters."""
     gs_base_location = arch.cwp_gs_location
     kernel_profile_dir = os.path.join(gs_base_location, str(kernel_version))
@@ -332,7 +332,7 @@ def find_newest_afdo_artifact(
     )
 
 
-def read_afdo_descriptor_file(path: Path) -> Dict[KernelVersion, str]:
+def read_afdo_descriptor_file(path: Path) -> dict[KernelVersion, str]:
     """Reads the AFDO descriptor file.
 
     "AFDO descriptor file" is jargon to refer to the actual JSON file that PUpr
@@ -363,7 +363,7 @@ def read_afdo_descriptor_file(path: Path) -> Dict[KernelVersion, str]:
 
 
 def write_afdo_descriptor_file(
-    path: Path, contents: Dict[KernelVersion, str]
+    path: Path, contents: dict[KernelVersion, str]
 ) -> bool:
     """Writes the file at path with the given contents.
 
@@ -412,7 +412,7 @@ def fetch_and_validate_newest_afdo_artifact(
     kernel_version: KernelVersion,
     branch: git_utils.ChannelBranch,
     channel: git_utils.Channel,
-) -> Optional[Tuple[str, bool]]:
+) -> tuple[str, bool] | None:
     """Tries to update one AFDO profile on a branch.
 
     Returns:
@@ -460,9 +460,9 @@ def fetch_and_validate_newest_afdo_artifact(
 
 
 def remove_untracked_mappings(
-    descriptors: Dict[KernelVersion, str],
+    descriptors: dict[KernelVersion, str],
     versions_to_track: Iterable[KernelVersion],
-) -> Dict[KernelVersion, str]:
+) -> dict[KernelVersion, str]:
     version_set = set(versions_to_track)
     return {k: v for k, v in descriptors.items() if k in version_set}
 
@@ -473,7 +473,7 @@ def update_afdo_for_channel(
     selection_info: ProfileSelectionInfo,
     channel: git_utils.Channel,
     branch: git_utils.ChannelBranch,
-    skipped_versions: Dict[int, Iterable[Tuple[Arch, KernelVersion]]],
+    skipped_versions: dict[int, Iterable[tuple[Arch, KernelVersion]]],
 ) -> UpdateResult:
     """Updates AFDO on the given channel."""
     git_checkout(toolchain_utils, branch)
@@ -542,7 +542,7 @@ def update_afdo_for_channel(
 
 def commit_new_profiles(
     toolchain_utils: Path, channel: git_utils.Channel, had_failures: bool
-):
+) -> None:
     """Runs `git commit -a` with an appropriate message."""
     commit_message_lines = [
         "afdo_metadata: Publish the new kernel profiles",
@@ -595,9 +595,9 @@ def commit_new_profiles(
 
 def upload_head_to_gerrit(
     toolchain_utils: Path,
-    chromeos_tree: Optional[Path],
+    chromeos_tree: Path | None,
     branch: git_utils.ChannelBranch,
-):
+) -> None:
     """Uploads HEAD to gerrit as a CL, and sets reviewers/CCs."""
     cl_ids = git_utils.upload_to_gerrit(
         toolchain_utils,
@@ -622,7 +622,7 @@ def upload_head_to_gerrit(
     git_utils.set_autoreview_topic_and_labels(chromeos_tree, cl_id)
 
 
-def main(argv: List[str]) -> None:
+def main(argv: list[str]) -> None:
     toolchain_utils = cros_paths.script_toolchain_utils_root()
 
     opts = get_parser().parse_args(argv)

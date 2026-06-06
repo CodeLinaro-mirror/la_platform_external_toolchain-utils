@@ -21,7 +21,6 @@ import re
 import shlex
 import subprocess
 import textwrap
-from typing import Dict, List, Optional
 
 from cros_utils import cros_paths
 from cros_utils import git_utils
@@ -49,7 +48,7 @@ class GsProfileCache:
            `cache.insert_profile(123, suffix="foo")`.
     """
 
-    def __init__(self, profiles: Dict[int, List[str]]):
+    def __init__(self, profiles: dict[int, list[str]]):
         """Constructs an object.
 
         Args:
@@ -127,7 +126,7 @@ class GsProfileCache:
         return cls(profiles)
 
 
-def parse_args(argv: List[str]) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -174,7 +173,6 @@ def maybe_upload_new_llvm_next_profile(
     chromiumos_tree: Path,
     profile_cache: GsProfileCache,
     dry_run: bool,
-    toolchain_utils: Path,
     clean_llvm: bool,
     force_generation: bool,
 ) -> None:
@@ -199,12 +197,14 @@ def maybe_upload_new_llvm_next_profile(
         )
         upload_profile = False
 
+    # NOTE: This invokes from the _current script's_ checkout, since the
+    # `chromiumos_tree` we've been given may be synced to a different version of
+    # CrOS. No need to introduce the potential of compatibility hazards.
     create_script = (
-        toolchain_utils
-        / "py"
-        / "bin"
+        cros_paths.script_toolchain_utils_root()
+        / cros_paths.TOOLCHAIN_UTILS_PYBIN_REL
         / "pgo_tools"
-        / "create_chroot_and_generate_pgo_profile.py"
+        / "create_chroot_and_generate_pgo_profile"
     )
 
     llvm_next_branch = get_llvm_hash.DetectLatestLLVMBranch(
@@ -266,7 +266,7 @@ def maybe_upload_new_llvm_next_profile(
 
 
 def overwrite_llvm_pgo_listing(
-    chromiumos_overlay: Path, profile_names: List[str]
+    chromiumos_overlay: Path, profile_names: list[str]
 ) -> bool:
     ebuild = chromiumos_overlay / LLVM_EBUILD_SUBPATH
     contents = ebuild.read_text(encoding="utf-8")
@@ -307,7 +307,7 @@ def create_llvm_pgo_ebuild_update(
     chromiumos_overlay: Path,
     profile_cache: GsProfileCache,
     dry_run: bool,
-) -> Optional[str]:
+) -> str | None:
     current_llvm_sha = get_llvm_hash.LLVMHash().GetCrOSCurrentLLVMHash(
         chromeos_root
     )
@@ -365,9 +365,7 @@ def create_llvm_pgo_ebuild_update(
     )
 
 
-def main(argv: List[str]) -> None:
-    my_dir = Path(__file__).resolve().parent
-
+def main(argv: list[str]) -> None:
     pgo_utils.exit_if_in_chroot()
 
     logging.basicConfig(
@@ -391,7 +389,6 @@ def main(argv: List[str]) -> None:
         chromiumos_tree=chromiumos_tree,
         profile_cache=profile_cache,
         dry_run=dry_run,
-        toolchain_utils=my_dir.parent,
         clean_llvm=opts.clean_llvm,
         force_generation=opts.force_llvm_next_pgo_generation,
     )

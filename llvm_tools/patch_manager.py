@@ -8,13 +8,24 @@ import argparse
 import enum
 import os
 from pathlib import Path
+import subprocess
 import sys
-from typing import Callable, Iterable, List, Optional, Tuple
+from typing import Callable, Iterable, NoReturn
 
-from llvm_tools import failure_modes
 from llvm_tools import get_llvm_hash
 from llvm_tools import patch_utils
-from llvm_tools import subprocess_helpers
+
+
+class FailureModes(enum.Enum):
+    """Different modes for the patch manager when handling a failed patch."""
+
+    FAIL = "fail"
+    CONTINUE = "continue"
+    DISABLE_PATCHES = "disable_patches"
+    BISECT_PATCHES = "bisect_patches"
+
+    # Only used by 'bisect_patches'.
+    INTERNAL_BISECTION = "internal_bisection"
 
 
 class GitBisectionCode(enum.IntEnum):
@@ -32,7 +43,7 @@ class GitBisectionCode(enum.IntEnum):
     SKIP = 125
 
 
-def GetCommandLineArgs(sys_argv: Optional[List[str]]):
+def GetCommandLineArgs(sys_argv: list[str] | None) -> argparse.Namespace:
     """Get the required arguments from the command line."""
 
     # Create parser and add optional command-line arguments.
@@ -67,8 +78,8 @@ def GetCommandLineArgs(sys_argv: Optional[List[str]]):
     # applicable patches.
     parser.add_argument(
         "--failure_mode",
-        default=failure_modes.FailureModes.FAIL,
-        type=failure_modes.FailureModes,
+        default=FailureModes.FAIL,
+        type=FailureModes,
         help="the mode of the patch manager when handling failed patches "
         "(default: %(default)s)",
     )
@@ -100,15 +111,17 @@ def GetCommandLineArgs(sys_argv: Optional[List[str]]):
     return parser.parse_args(sys_argv)
 
 
-def GetHEADSVNVersion(src_path):
+def GetHEADSVNVersion(src_path: Path) -> int:
     """Gets the SVN version of HEAD in the src tree."""
-    git_hash = subprocess_helpers.check_output(
-        ["git", "-C", src_path, "rev-parse", "HEAD"]
+    git_hash = subprocess.check_output(
+        ["git", "-C", src_path, "rev-parse", "HEAD"], encoding="utf-8"
     )
     return get_llvm_hash.GetVersionFrom(src_path, git_hash.rstrip())
 
 
-def GetCommitHashesForBisection(src_path, good_svn_version, bad_svn_version):
+def GetCommitHashesForBisection(
+    src_path: Path, good_svn_version: int, bad_svn_version: int
+) -> tuple[str, str]:
     """Gets the good and bad commit hashes required by `git bisect start`."""
 
     bad_commit_hash = get_llvm_hash.GetGitHashFrom(src_path, bad_svn_version)
@@ -171,8 +184,8 @@ def ApplyPatchAndPrior(
     src_dir: Path,
     patch_entries: Iterable[patch_utils.PatchEntry],
     rel_patch_path: str,
-    patch_cmd: Optional[Callable] = None,
-) -> Tuple[bool, List[patch_utils.PatchEntry], List[patch_utils.PatchEntry]]:
+    patch_cmd: Callable | None = None,
+) -> tuple[bool, list[patch_utils.PatchEntry], list[patch_utils.PatchEntry]]:
     """Apply a patch, and all patches that apply before it in the patch stack.
 
     Patches which did not attempt to apply (because their version range didn't
@@ -189,7 +202,7 @@ def ApplyPatchAndPrior(
             [2]: List of failing patches, potentially containing the patch of
             interest.
     """
-    failed_patches: List[patch_utils.PatchEntry] = []
+    failed_patches: list[patch_utils.PatchEntry] = []
     applied_patches = []
     # We have to apply every patch up to the one we care about,
     # as patches can stack.
@@ -219,17 +232,17 @@ def ApplyPatchAndPrior(
                 # Broke before we reached the patch we cared about. Stop.
                 failed_patches.append(pe)
                 return False, applied_patches, failed_patches
-    raise ValueError(f"Did not find patch {rel_patch_path}. " "Does it exist?")
+    raise ValueError(f"Did not find patch {rel_patch_path}. Does it exist?")
 
 
-def PrintPatchResults(patch_info: patch_utils.PatchInfo):
+def PrintPatchResults(patch_info: patch_utils.PatchInfo) -> None:
     """Prints the results of handling the patches of a package.
 
     Args:
         patch_info: A dataclass that has information on the patches.
     """
 
-    def _fmt(patches):
+    def _fmt(patches: Iterable[patch_utils.PatchEntry]) -> Iterable[str]:
         return (str(pe.patch_path()) for pe in patches)
 
     if patch_info.applied_patches:
@@ -252,7 +265,7 @@ def PrintPatchResults(patch_info: patch_utils.PatchInfo):
 
     if patch_info.disabled_patches:
         print("\nThe following patches were disabled:")
-        print("\n".join(_fmt(patch_info.disabled_patches)))
+        print("\n".join(patch_info.disabled_patches))
 
     if patch_info.removed_patches:
         print(
@@ -262,7 +275,7 @@ def PrintPatchResults(patch_info: patch_utils.PatchInfo):
             print("%s" % os.path.basename(cur_patch_path))
 
 
-def main(sys_argv: List[str]):
+def main(sys_argv: list[str]) -> None:
     """Applies patches to the source tree and takes action on a failed patch."""
 
     args_output = GetCommandLineArgs(sys_argv)
@@ -283,7 +296,7 @@ def main(sys_argv: List[str]):
     else:
         patch_cmd = patch_utils.gnu_patch
 
-    def _apply_all(args):
+    def _apply_all(args: argparse.Namespace) -> None:
         if args.svn_version is None:
             raise ValueError("--svn_version must be set when applying patches")
         result = patch_utils.apply_all_from_json(
@@ -291,20 +304,19 @@ def main(sys_argv: List[str]):
             llvm_src_dir=llvm_src_dir,
             patches_json_fp=patches_json_fp,
             patch_cmd=patch_cmd,
-            continue_on_failure=args.failure_mode
-            == failure_modes.FailureModes.CONTINUE,
+            continue_on_failure=args.failure_mode == FailureModes.CONTINUE,
         )
         PrintPatchResults(result)
 
-    def _disable(args):
+    def _disable(args: argparse.Namespace) -> None:
         patch_utils.update_version_ranges(
             args.svn_version, llvm_src_dir, patches_json_fp, patch_cmd
         )
 
-    def _test_single(args):
+    def _test_single(args: argparse.Namespace) -> NoReturn:
         if not args.test_patch:
             raise ValueError(
-                "Running with bisect_patches requires the " "--test_patch flag."
+                "Running with bisect_patches requires the --test_patch flag."
             )
         svn_version = GetHEADSVNVersion(llvm_src_dir)
         error_code = CheckPatchApplies(
@@ -318,10 +330,10 @@ def main(sys_argv: List[str]):
         sys.exit(int(error_code))
 
     dispatch_table = {
-        failure_modes.FailureModes.FAIL: _apply_all,
-        failure_modes.FailureModes.CONTINUE: _apply_all,
-        failure_modes.FailureModes.DISABLE_PATCHES: _disable,
-        failure_modes.FailureModes.BISECT_PATCHES: _test_single,
+        FailureModes.FAIL: _apply_all,
+        FailureModes.CONTINUE: _apply_all,
+        FailureModes.DISABLE_PATCHES: _disable,
+        FailureModes.BISECT_PATCHES: _test_single,
     }
 
     if args_output.failure_mode in dispatch_table:

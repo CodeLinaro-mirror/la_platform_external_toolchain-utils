@@ -22,7 +22,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from typing import Optional
 
 from cros_utils import cros_paths
 from llvm_tools import chroot
@@ -61,8 +60,8 @@ class CommandResult:
         self,
         error_string: str,
         llvm_hash: str,
-        log_dir: Optional[Path] = None,
-    ):
+        log_dir: Path | None = None,
+    ) -> None:
         """Exit program with error code based on result."""
         if self.success():
             decision, decision_str = EXIT_GOOD, "GOOD"
@@ -82,7 +81,7 @@ class CommandResult:
             self.log_result(log_dir, llvm_hash, decision_str)
         sys.exit(decision)
 
-    def log_result(self, log_dir: Path, llvm_hash: str, decision: str):
+    def log_result(self, log_dir: Path, llvm_hash: str, decision: str) -> None:
         """Log command's output to `{log_dir}/{llvm_hash}.{decision}`.
 
         Args:
@@ -110,8 +109,8 @@ class LLVMRepo:
 
     REPO_PATH = cros_paths.CHROOT_SOURCE_ROOT / cros_paths.LLVM_PROJECT
 
-    def __init__(self):
-        self.workon: Optional[bool] = None
+    def __init__(self) -> None:
+        self.workon: bool | None = None
 
     def get_current_hash(self) -> str:
         try:
@@ -127,7 +126,7 @@ class LLVMRepo:
             raise AbortingException
         return output
 
-    def set_workon(self, workon: bool):
+    def set_workon(self, workon: bool) -> None:
         """Toggle llvm-9999 mode on or off."""
         if self.workon == workon:
             return
@@ -141,7 +140,7 @@ class LLVMRepo:
             raise AbortingException
         self.workon = workon
 
-    def reset(self):
+    def reset(self) -> None:
         """Reset installed LLVM version."""
         logging.info("Reseting llvm to downloaded binary.")
         self.set_workon(False)
@@ -206,7 +205,7 @@ def get_use_flags(
     return " ".join(use_flags)
 
 
-def abort(never_abort: bool):
+def abort(never_abort: bool) -> None:
     """Exit with EXIT_ABORT or else EXIT_SKIP if never_abort is set."""
     if never_abort:
         logging.info(
@@ -219,7 +218,7 @@ def abort(never_abort: bool):
         sys.exit(EXIT_ABORT)
 
 
-def get_args() -> argparse.Namespace:
+def get_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Simple LLVM Bisection Script for use with llvm-9999."
     )
@@ -285,10 +284,10 @@ def get_args() -> argparse.Namespace:
         ),
     )
 
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def run(opts: argparse.Namespace):
+def run(opts: argparse.Namespace) -> None:
     # Validate path to Log dir.
     log_dir = opts.log_dir
     if log_dir:
@@ -334,10 +333,10 @@ def run(opts: argparse.Namespace):
     test_result.exit_assert(opts.search_error, llvm_hash, log_dir)
 
 
-def main():
+def main(argv: list[str]) -> None:
     logging.basicConfig(level=logging.INFO)
     chroot.VerifyInsideChroot()
-    opts = get_args()
+    opts = get_args(argv)
     try:
         run(opts)
     except AbortingException:

@@ -13,19 +13,19 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, Generator, IO, List, Optional, Union
+from typing import Any, Generator, IO
 
 
-Command = List[Union[str, Path]]
+Command = list[str | Path]
 
 
 def run(
     command: Command,
-    cwd: Optional[Path] = None,
+    cwd: Path | None = None,
     check: bool = True,
-    extra_env: Optional[Dict[str, str]] = None,
-    stdout: Union[IO[Any], int, None] = None,
-    stderr: Union[IO[Any], int, None] = None,
+    extra_env: dict[str, str] | None = None,
+    stdout: IO[Any] | int | None = None,
+    stderr: IO[Any] | int | None = None,
 ) -> subprocess.CompletedProcess:
     """Convenient wrapper around subprocess.run."""
     if extra_env:
@@ -129,20 +129,20 @@ def is_in_chroot() -> bool:
     return Path("/etc/cros_chroot_version").exists()
 
 
-def exit_if_not_in_chroot():
+def exit_if_not_in_chroot() -> None:
     """Calls sys.exit if this script was not run inside of the chroot."""
     if not is_in_chroot():
         sys.exit("Run me inside of the chroot.")
 
 
-def exit_if_in_chroot():
+def exit_if_in_chroot() -> None:
     """Calls sys.exit if this script was run inside of the chroot."""
     if is_in_chroot():
         sys.exit("Run me outside of the chroot.")
 
 
 @contextlib.contextmanager
-def temporary_file(prefix: Optional[str] = None) -> Generator[Path, None, None]:
+def temporary_file(prefix: str | None = None) -> Generator[Path, None, None]:
     """Yields a temporary file name, and cleans it up on exit.
 
     This differs from NamedTemporaryFile in that it doesn't keep a handle to

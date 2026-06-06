@@ -7,7 +7,6 @@
 import functools
 from pathlib import Path
 import sys
-from typing import Optional
 
 
 # Paths to often-used directories from a CrOS root.
@@ -17,13 +16,17 @@ CHROMIUMOS_OVERLAY = THIRD_PARTY_DIR / "chromiumos-overlay"
 LLVM_PROJECT = THIRD_PARTY_DIR / "llvm-project"
 TOOLCHAINS_OVERLAY = THIRD_PARTY_DIR / "toolchains-overlay"
 TOOLCHAIN_UTILS = THIRD_PARTY_DIR / "toolchain-utils"
-TOOLCHAIN_UTILS_PYBIN = TOOLCHAIN_UTILS / "py" / "bin"
+TOOLCHAIN_UTILS_PYBIN_REL = Path("py") / "bin"
+TOOLCHAIN_UTILS_PYBIN = TOOLCHAIN_UTILS / TOOLCHAIN_UTILS_PYBIN_REL
 
 CHROOT_SOURCE_ROOT = Path("/mnt") / "host" / "source"
 
 DEFAULT_LLVM_PKG_PATH = CHROMIUMOS_OVERLAY / "sys-devel" / "llvm"
 DEFAULT_PATCHES_PATH_IN_TOOLCHAIN_UTILS = Path("llvm_patches") / "PATCHES.json"
 DEFAULT_PATCHES_PATH = TOOLCHAIN_UTILS / DEFAULT_PATCHES_PATH_IN_TOOLCHAIN_UTILS
+
+DEFAULT_CHROOT_OUT_DIR = Path("out")
+DEFAULT_CHROOT_TMPDIR_IN_OUT = Path("tmp")
 
 
 # Don't bind absolute paths to variables; functions are easier to mock.
@@ -32,7 +35,7 @@ DEFAULT_PATCHES_PATH = TOOLCHAIN_UTILS / DEFAULT_PATCHES_PATH_IN_TOOLCHAIN_UTILS
 # very cheap & the results should never change in production.
 
 
-@functools.lru_cache(1)
+@functools.cache
 def _script_path() -> Path:
     return Path(__file__).resolve()
 
@@ -42,8 +45,8 @@ def script_toolchain_utils_root() -> Path:
     return _script_path().parent.parent
 
 
-@functools.lru_cache(1)
-def script_chromiumos_checkout() -> Optional[Path]:
+@functools.cache
+def script_chromiumos_checkout() -> Path | None:
     """Returns the absolute path to the CrOS checkout this script resides in.
 
     Returns None if this toolchain-utils checkout isn't part of a CrOS repo.

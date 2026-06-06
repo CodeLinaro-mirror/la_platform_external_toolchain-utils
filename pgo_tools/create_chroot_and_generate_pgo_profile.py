@@ -14,7 +14,6 @@ from pathlib import Path
 import re
 import shlex
 import shutil
-from typing import List, Tuple
 
 from cros_utils import cros_paths
 from cros_utils import git_utils
@@ -61,7 +60,7 @@ def detect_bootstrap_sdk_version(repo_root: Path) -> str:
 def create_fresh_chroot(
     repo_root: Path,
     chroot_info: ChrootInfo,
-):
+) -> None:
     """Creates a chroot. If it already exists, replaces it."""
     pgo_utils.run(
         [
@@ -84,7 +83,7 @@ def generate_pgo_profile(
     chroot_output_file: Path,
     sha: str,
     clean_llvm: bool,
-):
+) -> None:
     """Generates a PGO profile to `chroot_output_file`."""
     cros_sdk: pgo_utils.Command = [
         "cros_sdk",
@@ -120,7 +119,7 @@ def generate_pgo_profile(
         cros_paths.CHROOT_SOURCE_ROOT
         / cros_paths.TOOLCHAIN_UTILS_PYBIN
         / "pgo_tools"
-        / "generate_pgo_profile.py"
+        / "generate_pgo_profile"
     )
     pgo_utils.run(
         cros_sdk
@@ -169,7 +168,7 @@ def determine_upload_command(
     ]
 
 
-def parse_args(argv: List[str]) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -235,7 +234,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def get_rev_info_from_branch(branch_name: str) -> Tuple[int, str]:
+def get_rev_info_from_branch(branch_name: str) -> tuple[int, str]:
     # Note that `GetUpToDateReadOnlyLLVMRepo` prints helpful messages when it
     # goes to the network, so logging that this is happening here is redundant.
     llvm_repo = get_llvm_hash.GetCachedUpToDateReadOnlyLLVMRepo()
@@ -252,7 +251,7 @@ def get_rev_info_from_branch(branch_name: str) -> Tuple[int, str]:
     return rev, sha
 
 
-def main(argv: List[str]):
+def main(argv: list[str]) -> None:
     logging.basicConfig(
         format=">> %(asctime)s: %(levelname)s: %(filename)s:%(lineno)d: "
         "%(message)s",

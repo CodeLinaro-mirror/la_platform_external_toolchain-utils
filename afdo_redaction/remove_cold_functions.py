@@ -27,6 +27,7 @@ import argparse
 import collections
 import re
 import sys
+from typing import IO
 
 
 _function_line_re = re.compile(r"^([\w\$\.@]+):(\d+)(?::\d+)?$")
@@ -35,20 +36,20 @@ ProfileRecord = collections.namedtuple(
 )
 
 
-def _read_sample_count(line):
+def _read_sample_count(line: str) -> tuple[str, int]:
     m = _function_line_re.match(line)
     assert m, "Failed to interpret function line %s" % line
     return m.group(1), int(m.group(2))
 
 
-def _read_textual_afdo_profile(stream):
+def _read_textual_afdo_profile(stream: IO[str]) -> list[ProfileRecord]:
     """Parses an AFDO profile from a line stream into ProfileRecords."""
     # ProfileRecords are actually nested, due to inlining. For the purpose of
     # this script, that doesn't matter.
     lines = (line.rstrip() for line in stream)
     function_line = None
-    samples = []
-    ret = []
+    samples: list[str] = []
+    ret: list[ProfileRecord] = []
     for line in lines:
         if not line:
             continue
@@ -82,12 +83,18 @@ def _read_textual_afdo_profile(stream):
     return ret
 
 
-def write_textual_afdo_profile(stream, records):
+def write_textual_afdo_profile(
+    stream: IO[str], records: list[ProfileRecord]
+) -> None:
     for r in records:
         print("\n".join(r.function_body), file=stream)
 
 
-def analyze_functions(records, cwp, benchmark):
+def analyze_functions(
+    records: list[ProfileRecord],
+    cwp: list[ProfileRecord],
+    benchmark: list[ProfileRecord],
+) -> tuple[int, int, int]:
     cwp_functions = {x.function_name for x in cwp}
     benchmark_functions = {x.function_name for x in benchmark}
     all_functions = {x.function_name for x in records}
@@ -104,7 +111,13 @@ def analyze_functions(records, cwp, benchmark):
     return cwp_only_functions, benchmark_only_functions, common_functions
 
 
-def run(input_stream, output_stream, goal, cwp=None, benchmark=None):
+def run(
+    input_stream: IO[str],
+    output_stream: IO[str],
+    goal: int,
+    cwp: IO[str] | None = None,
+    benchmark: IO[str] | None = None,
+) -> None:
     records = _read_textual_afdo_profile(input_stream)
     num_functions = len(records)
     if not num_functions:
@@ -135,12 +148,14 @@ def run(input_stream, output_stream, goal, cwp=None, benchmark=None):
             common_num_after,
         ) = analyze_functions(records, cwp_records, benchmark_records)
         print(
-            "Retained %d/%d (%.1f%%) functions only appear in the CWP profile"
+            "Retained %d/%d (%.1f%%) functions only appear in "
+            "the CWP profile"
             % (cwp_num_after, cwp_num, 100.0 * cwp_num_after / cwp_num),
             file=sys.stderr,
         )
         print(
-            "Retained %d/%d (%.1f%%) functions only appear in the benchmark profile"
+            "Retained %d/%d (%.1f%%) functions only appear in "
+            "the benchmark profile"
             % (
                 benchmark_num_after,
                 benchmark_num,
@@ -160,7 +175,7 @@ def run(input_stream, output_stream, goal, cwp=None, benchmark=None):
         )
 
 
-def main():
+def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -188,21 +203,22 @@ def main():
         "--benchmark",
         help="Textualized benchmark profile, used for further analysis",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if not args.number:
         parser.error("It's invalid to remove the number of functions to 0.")
 
-    if (args.cwp and not args.benchmark) or (not args.cwp and args.benchmark):
+    if bool(args.cwp) != bool(args.benchmark):
         parser.error("Please specify both --cwp and --benchmark")
 
-    with open(args.input) as stdin:
-        with open(args.output, "w") as stdout:
+    with open(args.input, encoding="utf-8") as stdin:
+        with open(args.output, "w", encoding="utf-8") as stdout:
             # When user specify textualized cwp and benchmark profiles, perform
-            # the analysis. Otherwise, just trim the cold functions from profile.
+            # the analysis. Otherwise, just trim the cold functions from
+            # profile.
             if args.cwp and args.benchmark:
-                with open(args.cwp) as cwp:
-                    with open(args.benchmark) as benchmark:
+                with open(args.cwp, encoding="utf-8") as cwp:
+                    with open(args.benchmark, encoding="utf-8") as benchmark:
                         run(stdin, stdout, args.number, cwp, benchmark)
             else:
                 run(stdin, stdout, args.number)
