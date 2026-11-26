@@ -1651,5 +1651,21 @@
       "from": 639965,
       "until": 648488
     }
+  },
+  {
+    "metadata": {
+      "author": "Teresa Johnson <tejohnson@google.com>",
+      "info": [],
+      "original_sha": "72e032ac6e74250dae781eeed4a7e3298edcaef6",
+      "title": "[Bitcode] Assign GUIDs when reading bitcode that predates !guid metadata (#238614)"
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "cherry/72e032ac6e74250dae781eeed4a7e3298edcaef6.patch",
+    "version_range": {
+      "from": 639965,
+      "until": 644340
+    }
   }
 ]
