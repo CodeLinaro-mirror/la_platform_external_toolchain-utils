@@ -1323,6 +1323,18 @@
       "reverted_shas": []
     }
   ],
+  "6ece82e9006d16b7fba7660ce09b2c62ab8460fa": [
+    {
+      "android_doesnt_care": false,
+      "chromeos_doesnt_care": false,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [],
+      "reverted_shas": [
+        "03142c5f67788bcc1573f76732d0fccd75c6b965"
+      ]
+    }
+  ],
   "6f272d1ecf70fc555efb1a0c601095031d5b2ca9": [
     {
       "android_doesnt_care": false,
@@ -1466,6 +1478,18 @@
       "is_reland": false,
       "is_revert": false,
       "reverted_prs": [],
+      "reverted_shas": []
+    }
+  ],
+  "781a4db6b50bb660cb293d3e7e29957aeb4b02ac": [
+    {
+      "android_doesnt_care": true,
+      "chromeos_doesnt_care": true,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [
+        154854
+      ],
       "reverted_shas": []
     }
   ],
@@ -1775,6 +1799,18 @@
       "reverted_shas": []
     }
   ],
+  "96b100337b5b61e84ee07f6ae9168d3b502e574e": [
+    {
+      "android_doesnt_care": true,
+      "chromeos_doesnt_care": true,
+      "is_reland": true,
+      "is_revert": true,
+      "reverted_prs": [
+        192515
+      ],
+      "reverted_shas": []
+    }
+  ],
   "974566914c4e78d53239bfebf3c73d160bed6cc6": [
     {
       "android_doesnt_care": false,
@@ -1803,6 +1839,30 @@
       "is_revert": false,
       "reverted_prs": [],
       "reverted_shas": []
+    }
+  ],
+  "9b017db6be8213a989517b494b56fc711af8bf8c": [
+    {
+      "android_doesnt_care": true,
+      "chromeos_doesnt_care": true,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [
+        100908
+      ],
+      "reverted_shas": []
+    }
+  ],
+  "9ec7272fc5eab5295372d46f2f1d59b10907c093": [
+    {
+      "android_doesnt_care": true,
+      "chromeos_doesnt_care": true,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [],
+      "reverted_shas": [
+        "5dfc8ebee5d688ee94607ccce655672c1a198b82"
+      ]
     }
   ],
   "9f102a90042fd3757c207112cfe64ee10182ace5": [
@@ -2164,6 +2224,18 @@
       "is_reland": false,
       "is_revert": false,
       "reverted_prs": [],
+      "reverted_shas": []
+    }
+  ],
+  "bec1019d14d9c9b79b0b5e29ae4b1114942fb67b": [
+    {
+      "android_doesnt_care": true,
+      "chromeos_doesnt_care": true,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [
+        175677
+      ],
       "reverted_shas": []
     }
   ],
@@ -2649,6 +2721,18 @@
       "reverted_shas": []
     }
   ],
+  "eaed095a566cf75aa7df208defeb101ce1a6ed96": [
+    {
+      "android_doesnt_care": false,
+      "chromeos_doesnt_care": false,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [
+        115379
+      ],
+      "reverted_shas": []
+    }
+  ],
   "eb0ddba26b6a265b44b442ae666db43b9f28b26a": [
     {
       "android_doesnt_care": true,
@@ -2677,6 +2761,28 @@
       "is_revert": false,
       "reverted_prs": [],
       "reverted_shas": []
+    }
+  ],
+  "ecfb8fe5c1870091b095ae6ca1ad4cfc7158e619": [
+    {
+      "android_doesnt_care": false,
+      "chromeos_doesnt_care": false,
+      "is_reland": false,
+      "is_revert": true,
+      "reverted_prs": [
+        121829,
+        121830,
+        132806,
+        132807,
+        144582
+      ],
+      "reverted_shas": [
+        "31523de4b000ca254259ae3167d28922e1302648",
+        "9cb754509608b9d9143fa17f775631bbfcce0848",
+        "a79186c1ea62bbe0579e0b1eed4ad507966cca41",
+        "eb31c422d0dc816bf285a81bf92690d4d16273ed",
+        "ec230aa7a7d13c222c0b34b87c3c16937383b4a0"
+      ]
     }
   ],
   "ed6cd8f195894e46bbf3d29c0fb639b487c2c4eb": [

@@ -432,6 +432,19 @@ GOLDEN_SHAS: tuple[str, ...] = (
     "1b7fd9a213fad7014c92d1cbb58373e00e2548c7",
     "7e62ac165f852f19700a73261cd48799cf868407",
     "9f7fff19a1da1041f841c6ced80726ec3777b855",
+    # Fuchsia reverts/relands.
+    "bec1019d14d9c9b79b0b5e29ae4b1114942fb67b",
+    "96b100337b5b61e84ee07f6ae9168d3b502e574e",
+    "781a4db6b50bb660cb293d3e7e29957aeb4b02ac",
+    "9ec7272fc5eab5295372d46f2f1d59b10907c093",
+    # Fuchsia CMake cache revert mentioning baremetal build (Fuchsia-only file).
+    "9b017db6be8213a989517b494b56fc711af8bf8c",
+    # Generic libc++abi revert mentioning Fuchsia builders (should still care).
+    "eaed095a566cf75aa7df208defeb101ce1a6ed96",
+    # BareMetal driver revert citing Fuchsia toolchain/buildbot (should care).
+    "ecfb8fe5c1870091b095ae6ca1ad4cfc7158e619",
+    # Driver revert touching both Fuchsia.cpp and shared Gnu.cpp (should care).
+    "6ece82e9006d16b7fba7660ce09b2c62ab8460fa",
     # Intersections of dont care categories (reverts/relands).
     "ce553ab69f0f1bad780c6f0f8b4e14d71121b274",
     "c25e77436ea44b4c980f4974dee8984298d13a08",
