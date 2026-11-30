@@ -27,6 +27,7 @@ from cros_utils import cros_paths
 from cros_utils import git_utils
 from cros_utils import gs
 from llvm_tools import chroot
+from llvm_tools import cros_llvm_repo
 from llvm_tools import get_llvm_hash
 from llvm_tools import llvm_next
 from pgo_tools import pgo_utils
@@ -198,21 +199,23 @@ def maybe_upload_new_llvm_next_profile(
         / "create_chroot_and_generate_pgo_profile"
     )
 
-    llvm_next_branch = get_llvm_hash.DetectLatestLLVMBranch(
-        chromiumos_tree, rev=llvm_next_rev
+    llvm_project = chromiumos_tree / cros_paths.LLVM_PROJECT
+    llvm_next_branch = cros_llvm_repo.detect_latest_branch(
+        llvm_project, rev=llvm_next_rev
     )
     if not llvm_next_branch:
         raise ValueError(f"No LLVM branches found in CrOS for r{llvm_next_rev}")
 
+    llvm_next_branch_ref = llvm_next_branch.remote_branch()
     logging.info(
         "Generating a PGO profile for LLVM r%d from branch %s",
         llvm_next_rev,
-        llvm_next_branch,
+        llvm_next_branch_ref,
     )
     cmd: pgo_utils.Command = [
         create_script,
         f"--chromiumos-tree={chromiumos_tree}",
-        f"--branch={llvm_next_branch}",
+        f"--branch={llvm_next_branch_ref}",
         f"--profile-suffix={profile_suffix}",
     ]
     logging.info(
@@ -235,7 +238,6 @@ def maybe_upload_new_llvm_next_profile(
         profile_cache.insert_profile(llvm_next_rev, profile_suffix)
         return
 
-    llvm_project = chromiumos_tree / cros_paths.LLVM_PROJECT
     if not clean_llvm and git_utils.has_discardable_changes(llvm_project):
         raise ValueError(
             f"Uncommitted changes exist in {llvm_project}. Please get rid of "

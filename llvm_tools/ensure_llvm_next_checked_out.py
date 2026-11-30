@@ -20,6 +20,7 @@ import sys
 
 from cros_utils import cros_paths
 from cros_utils import git_utils
+from llvm_tools import cros_llvm_repo
 from llvm_tools import get_llvm_hash
 
 
@@ -63,14 +64,17 @@ def main(argv: list[str]) -> None:
     logging.info("Finding llvm-next branch...")
     llvm_repo = get_llvm_hash.GetReadOnlyLLVMRepo()
     revision = llvm_repo.GetRevisionFromHash(llvm_next_hash)
-    best_branch = get_llvm_hash.DetectLatestLLVMBranch(cros_root, revision)
+    best_branch = cros_llvm_repo.detect_latest_branch(
+        llvm_project_dir, rev=revision
+    )
     if not best_branch:
         sys.exit(f"No matching branches found for r{revision}")
 
-    logging.info("Selected branch: %s", best_branch)
-    logging.info("Checking out branch %s...", best_branch)
+    best_branch_ref = best_branch.remote_branch()
+    logging.info("Selected branch: %s", best_branch_ref)
+    logging.info("Checking out branch %s...", best_branch_ref)
     subprocess.run(
-        ("git", "checkout", best_branch),
+        ("git", "checkout", best_branch_ref),
         cwd=llvm_project_dir,
         check=True,
         stdin=subprocess.DEVNULL,

@@ -29,6 +29,7 @@ from typing import Callable
 
 from cros_utils import cros_paths
 from cros_utils import git_utils
+from llvm_tools import cros_llvm_repo
 from llvm_tools import git_llvm_rev
 from llvm_tools import llvm_project_base_commit
 from llvm_tools import patch_utils
@@ -47,7 +48,9 @@ def _switch_branch(
     switch_arg = "-C" if force_checkout else "-c"
     if force_checkout:
         git_utils.discard_changes_and_checkout(llvm_src_dir, start_sha)
-    branch_name = f"chromeos/llvm-r{svn_revision}-{branch_number}"
+    branch_name = cros_llvm_repo.LLVMBranch(
+        rev=svn_revision, branch_number=branch_number
+    ).name
     cmd = (
         "git",
         "switch",

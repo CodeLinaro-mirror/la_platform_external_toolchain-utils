@@ -26,6 +26,7 @@ from cros_utils import bugs
 from cros_utils import email_sender
 from cros_utils import git_utils
 from cros_utils import tiny_render
+from llvm_tools import cros_llvm_repo
 from llvm_tools import gemini_revert_checker
 from llvm_tools import get_llvm_hash
 from llvm_tools import git_llvm_rev
@@ -520,20 +521,23 @@ def locate_new_reverts_across_shas(
 
 
 def detect_latest_cros_llvm_branch(
-    chromeos_path: Path, llvm_config: git_llvm_rev.LLVMConfig, sha: str
-) -> str:
+    llvm_config: git_llvm_rev.LLVMConfig, sha: str
+) -> cros_llvm_repo.LLVMBranch:
     rev = git_llvm_rev.translate_sha_to_rev(llvm_config, sha).number
-    result = get_llvm_hash.DetectLatestLLVMBranch(chromeos_path, rev)
-    if not result:
+    branch = cros_llvm_repo.detect_latest_branch(
+        Path(llvm_config.dir),
+        rev=rev,
+        remote=llvm_config.remote,
+    )
+    if not branch:
         raise ValueError(
             f"No branches in {llvm_config.dir} found for LLVM revision {rev}?"
         )
-    return result
+    return branch
 
 
 def do_cherrypick(
     *,
-    chromeos_path: Path,
     llvm_config: git_llvm_rev.LLVMConfig,
     upstream_main_branch: str,
     repository: str,
@@ -563,16 +567,10 @@ def do_cherrypick(
         logging.info(
             "Applying new reverts across %s...", revert_info.friendly_name
         )
-        branch = detect_latest_cros_llvm_branch(
-            chromeos_path, llvm_config, revert_info.sha
+        branch = detect_latest_cros_llvm_branch(llvm_config, revert_info.sha)
+        branch_head = git_utils.resolve_ref(
+            llvm_config_dir, branch.remote_branch(llvm_config.remote)
         )
-        # The branch will come in the form 'cros/chromeos/llvm-r${N}-${M}`.
-        # `cros` is the remote
-        assert branch.startswith(
-            "cros/"
-        ), f"Expected {branch} to start with 'cros/'"
-        branch_without_remote = branch[len("cros/") :]
-        branch_head = git_utils.resolve_ref(llvm_config_dir, branch)
         with git_utils.create_worktree(
             llvm_config_dir, commitish=branch_head
         ) as worktree:
@@ -587,7 +585,7 @@ def do_cherrypick(
                 git_utils.discard_changes_and_checkout(worktree, branch_head)
                 _upload_revert_cherry_pick(
                     sha=multi_revert.revert_sha,
-                    branch_without_remote=branch_without_remote,
+                    branch_without_remote=branch.name,
                     reverted_shas=multi_revert.reverted_shas,
                     llvm_config=llvm_config,
                     llvm_worktree=worktree,
@@ -1119,9 +1117,6 @@ def main(argv: list[str]) -> int:
             dir=llvm_dir,
         )
         upstream_main_branch = git_llvm_rev.MAIN_BRANCH
-        # Set this to placate linting bits. Shouldn't be used by
-        # `opts.repository == "android"` code.
-        chromeos_path = Path()
     else:
         raise ValueError(f"Unknown repository {opts.repository}")
 
@@ -1157,7 +1152,6 @@ def main(argv: list[str]) -> int:
             )
 
         new_state = do_cherrypick(
-            chromeos_path=chromeos_path,
             llvm_config=llvm_config,
             upstream_main_branch=upstream_main_branch,
             repository=repository,

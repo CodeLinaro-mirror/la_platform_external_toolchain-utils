@@ -35,6 +35,7 @@ from cros_utils import cros_paths
 from cros_utils import gerrit_utils
 from cros_utils import git_utils
 from llvm_tools import cros_cls
+from llvm_tools import cros_llvm_repo
 from llvm_tools import git_llvm_rev
 from llvm_tools import llvm_project_base_commit
 from llvm_tools import patch_utils
@@ -210,9 +211,8 @@ def parse_branch(
     inspect_result = cros_cls.gerrit_inspect(cl, chromiumos_root)
     branch_name = inspect_result.branch
     ref = inspect_result.ref
-    branch_regex = re.compile(r"llvm-r(\d+)")
-    if match := branch_regex.search(branch_name):
-        return int(match.group(1)), ref
+    if branch := cros_llvm_repo.LLVMBranch.try_parse(branch_name):
+        return branch.rev, ref
     raise RuntimeError(
         f"Could not parse SVN revision from CL {cl.cl_id}'s branch: "
         f"'{branch_name}'"
