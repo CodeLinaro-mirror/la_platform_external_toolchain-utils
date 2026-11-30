@@ -18,8 +18,9 @@ func getExtraPerPackageFlags(llvmRev int, packageName string) []string {
 	result = append(result, warningSuppressionsForLLVM_r563880(packageName)...)
 	result = append(result, warningSuppressionsForLLVM_r574158(packageName)...)
 	result = append(result, warningSuppressionsForLLVM_r584947(packageName)...)
-	if llvmRev >= 596125 {
-		result = append(result, warningSuppressionsForLLVM_r596125(packageName)...)
+	result = append(result, warningSuppressionsForLLVM_r596125(packageName)...)
+	if llvmRev >= 614150 {
+		result = append(result, warningSuppressionsForLLVM_r614150(packageName)...)
 	}
 
 	return result
