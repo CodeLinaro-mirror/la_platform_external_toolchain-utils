@@ -18,6 +18,7 @@ from typing import Any, Iterable, Self, Sequence
 
 from cros_utils import cros_paths
 from cros_utils import gerrit_utils
+from llvm_tools import chroot
 
 
 BuildID = int
@@ -559,16 +560,12 @@ def fetch_current_toolchain_owners(
     """Fetches current toolchain owners from the given file.
 
     If owners_file is None, it defaults to
-    cros_paths.script_toolchain_utils_root() / "OWNERS.toolchain".
-
-    For each email ending in '@chromium.org', it also adds a corresponding
-    '@google.com' email, since in practice, those are interchangeable. It does
-    *not* add an '@chromium.org' email for '@google.com' emails, since new
-    chromium.org emails are discouraged.
+    `<cros_root>/owners/toolchain/OWNERS.toolchain`.
     """
     if owners_file is None:
         owners_file = (
-            cros_paths.script_toolchain_utils_root() / "OWNERS.toolchain"
+            chroot.FindChromeOSRootAboveToolchainUtils()
+            / cros_paths.TOOLCHAIN_OWNERS
         )
 
     if not owners_file.exists():
@@ -579,13 +576,9 @@ def fetch_current_toolchain_owners(
     owners = parse_direct_owners_from_file(
         owners_file.read_text(encoding="utf-8")
     )
-    results = []
-    for email in owners:
-        results.append(email)
-        if email.endswith("@chromium.org"):
-            prefix = email.split("@")[0]
-            results.append(f"{prefix}@google.com")
-    return results
+    if not owners:
+        raise ValueError(f"No direct owners found in {owners_file}")
+    return owners
 
 
 def partition_changes_by_uploader_trust(

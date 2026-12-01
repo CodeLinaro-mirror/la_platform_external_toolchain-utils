@@ -12,8 +12,10 @@ import textwrap
 import unittest
 from unittest import mock
 
+from cros_utils import cros_paths
 from cros_utils import gerrit_utils
 from llvm_tools import cros_cls
+from llvm_tools import test_helpers
 
 
 class TestGerritInspect(unittest.TestCase):
@@ -374,7 +376,7 @@ class TestFetchGerritDeps(unittest.TestCase):
         )
 
 
-class TestToolchainOwners(unittest.TestCase):
+class TestToolchainOwners(test_helpers.TempDirTestCase):
     """Tests for toolchain owners functions."""
 
     def test_owners_file_parsing_functions(self) -> None:
@@ -425,8 +427,53 @@ class TestToolchainOwners(unittest.TestCase):
 
         self.assertEqual(
             owners,
-            ["foo@chromium.org", "foo@google.com", "bar@google.com"],
+            ["foo@chromium.org", "bar@google.com"],
         )
+
+    def test_fetch_current_toolchain_owners_defaults_to_shared_owners(
+        self,
+    ) -> None:
+        fake_cros = self.make_tempdir()
+        shared_owners = fake_cros / cros_paths.TOOLCHAIN_OWNERS
+        shared_owners.parent.mkdir(parents=True)
+        shared_owners.write_text(
+            textwrap.dedent(
+                """\
+                # ChromeOS Toolchain team.
+                bar@google.com
+                foo@chromium.org
+                foo@google.com
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        with mock.patch.object(
+            cros_paths,
+            "script_chromiumos_checkout",
+            autospec=True,
+            return_value=fake_cros,
+        ):
+            owners = cros_cls.fetch_current_toolchain_owners()
+
+        self.assertEqual(
+            owners,
+            [
+                "bar@google.com",
+                "foo@chromium.org",
+                "foo@google.com",
+            ],
+        )
+
+    def test_fetch_current_toolchain_owners_empty_raises(self) -> None:
+        owners_file = self.make_tempdir() / "OWNERS.toolchain"
+        owners_file.write_text(
+            "# Only includes; no direct owners.\ninclude OWNERS.sub\n",
+            encoding="utf-8",
+        )
+
+        with self.assertRaisesRegex(ValueError, "No direct owners"):
+            cros_cls.fetch_current_toolchain_owners(owners_file=owners_file)
 
 
 class TestPartitionChanges(unittest.TestCase):

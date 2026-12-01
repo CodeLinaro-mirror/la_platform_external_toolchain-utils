@@ -12,6 +12,7 @@ import shlex
 import sys
 from typing import Iterable
 
+from cros_utils import cros_paths
 from cros_utils import gerrit_utils
 from llvm_tools import chroot
 from llvm_tools import cros_cls
@@ -100,7 +101,9 @@ def fetch_llvm_next_deps_or_exit(
     deps = cros_cls.fetch_gerrit_deps_of_most_recent_patchset(
         main_cl, chromeos_tree
     )
-    owners = cros_cls.fetch_current_toolchain_owners()
+    owners = cros_cls.fetch_current_toolchain_owners(
+        owners_file=chromeos_tree / cros_paths.TOOLCHAIN_OWNERS
+    )
     owners.extend(llvm_next.TRUSTED_UPLOADERS)
 
     trusted, untrusted = cros_cls.partition_changes_by_uploader_trust(

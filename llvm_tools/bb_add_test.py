@@ -8,6 +8,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
+from cros_utils import cros_paths
 from cros_utils import gerrit_utils
 from llvm_tools import bb_add
 from llvm_tools import cros_cls
@@ -92,6 +93,9 @@ class Test(unittest.TestCase):
         )
 
         self.assertEqual(result, [main_cl])
+        mock_owners.assert_called_once_with(
+            owners_file=Path("/fake/path") / cros_paths.TOOLCHAIN_OWNERS
+        )
 
     @mock.patch.object(gerrit_utils, "fetch_related_changes")
     @mock.patch.object(cros_cls, "fetch_gerrit_deps_of_most_recent_patchset")

@@ -10,6 +10,9 @@ import sys
 
 
 # Paths to often-used directories from a CrOS root.
+SHARED_OWNERS = Path("owners")
+TOOLCHAIN_OWNERS = SHARED_OWNERS / "toolchain" / "OWNERS.toolchain"
+
 THIRD_PARTY_DIR = Path("src") / "third_party"
 
 CHROMIUMOS_OVERLAY = THIRD_PARTY_DIR / "chromiumos-overlay"
