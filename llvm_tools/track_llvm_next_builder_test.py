@@ -34,6 +34,14 @@ class TestTrackLlvmNextBuilder(unittest.TestCase):
             track_llvm_next_builder.resolve_builder_name("sdk"),
             "chromeos/staging/staging-build-chromiumos-sdk",
         )
+        self.assertEqual(
+            track_llvm_next_builder.resolve_builder_name("cr50-stab"),
+            "chromeos/staging/staging-firmware-cr50-stab-postsubmit",
+        )
+        self.assertEqual(
+            track_llvm_next_builder.resolve_builder_name("cr50-stab-private"),
+            "chromeos/staging/staging-firmware-cr50-stab-private-postsubmit",
+        )
 
     def test_resolve_builder_name_full_name(self) -> None:
         for full_builder in bb_add.DEFAULT_LLVM_NEXT_BUILDERS:

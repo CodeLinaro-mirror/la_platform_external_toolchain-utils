@@ -24,6 +24,10 @@ BUILDER_NICKNAMES: dict[str, str] = {
     "msan-fuzzer": "chromeos/staging/staging-amd64-generic-msan-fuzzer",
     "ubsan": "chromeos/staging/staging-amd64-generic-ubsan",
     "sdk": "chromeos/staging/staging-build-chromiumos-sdk",
+    "cr50-stab": "chromeos/staging/staging-firmware-cr50-stab-postsubmit",
+    "cr50-stab-private": (
+        "chromeos/staging/staging-firmware-cr50-stab-private-postsubmit"
+    ),
 }
 
 

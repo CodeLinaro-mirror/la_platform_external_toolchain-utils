@@ -28,6 +28,8 @@ DEFAULT_LLVM_NEXT_BUILDERS = (
     "chromeos/staging/staging-amd64-generic-msan-fuzzer",
     "chromeos/staging/staging-amd64-generic-ubsan",
     "chromeos/staging/staging-build-chromiumos-sdk",
+    "chromeos/staging/staging-firmware-cr50-stab-postsubmit",
+    "chromeos/staging/staging-firmware-cr50-stab-private-postsubmit",
 )
 
 
