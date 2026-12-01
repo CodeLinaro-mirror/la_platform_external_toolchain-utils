@@ -125,16 +125,62 @@ def _find_interesting_android_shas(
     return [("goog/main", merge_base)]
 
 
+def _select_intermediate_chromeos_shas(
+    branches: Iterable[cros_llvm_repo.LLVMBranch],
+    *,
+    current_rev: int,
+    next_rev: int,
+    rev_to_sha: Callable[[int], str],
+) -> list[tuple[str, str]]:
+    """Returns `("llvm-r<rev>", sha)` entries strictly between bounds."""
+    intermediate_revs = sorted(
+        {b.rev for b in branches if current_rev < b.rev < next_rev}
+    )
+    return [(f"llvm-r{rev}", rev_to_sha(rev)) for rev in intermediate_revs]
+
+
 def _find_interesting_chromeos_shas(
     chromeos_path: Path,
+    llvm_config: git_llvm_rev.LLVMConfig,
+    upstream_main_branch: str,
 ) -> list[tuple[str, str]]:
+    """Returns `(friendly_name, sha)` pairs from `llvm` through `llvm-next`.
+
+    In addition to ChromeOS's current `llvm` and `llvm-next` SHAs, includes any
+    intermediate remote `chromeos/llvm-r<rev>-<num>` branches strictly between
+    them so an in-flight LLVM roll doesn't drop out of tracking (and have its
+    `seen_reverts` GC'd) if `llvm-next` advances before the roll lands.
+    """
     llvm_hash = get_llvm_hash.LLVMHash()
 
     current_llvm = llvm_hash.GetCrOSCurrentLLVMHash(chromeos_path)
     results: list[tuple[str, str]] = [("llvm", current_llvm)]
     next_llvm = llvm_hash.GetCrOSLLVMNextHash()
-    if current_llvm != next_llvm:
-        results.append(("llvm-next", next_llvm))
+    if current_llvm == next_llvm:
+        return results
+
+    # Fetch before translating revs so newly-rolled SHAs and remote branches
+    # are up to date.
+    git_utils.fetch(llvm_config.dir, remote=llvm_config.remote)
+    current_rev = git_llvm_rev.translate_sha_to_rev(
+        llvm_config, current_llvm
+    ).number
+    next_rev = git_llvm_rev.translate_sha_to_rev(llvm_config, next_llvm).number
+    branches = cros_llvm_repo.list_remote_branches(
+        llvm_config.dir, remote=llvm_config.remote
+    )
+    results.extend(
+        _select_intermediate_chromeos_shas(
+            branches,
+            current_rev=current_rev,
+            next_rev=next_rev,
+            rev_to_sha=lambda rev: git_llvm_rev.translate_rev_to_sha(
+                llvm_config,
+                git_llvm_rev.Rev(branch=upstream_main_branch, number=rev),
+            ),
+        )
+    )
+    results.append(("llvm-next", next_llvm))
     return results
 
 
@@ -1030,7 +1076,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         """,
     )
     parser.add_argument(
-        "--llvm_dir", required=True, help="Up-to-date LLVM directory to use."
+        "--llvm_dir",
+        required=True,
+        type=Path,
+        help="Up-to-date LLVM directory to use.",
     )
     parser.add_argument("--debug", action="store_true")
     parser.add_argument(
@@ -1097,13 +1146,17 @@ def main(argv: list[str]) -> int:
     is_chromeos = opts.repository == "chromeos"
     if is_chromeos:
         chromeos_path = opts.chromeos_dir
-        interesting_shas = _find_interesting_chromeos_shas(chromeos_path)
         recipients = _EmailRecipients(well_known=["mage"], direct=cc)
         llvm_config = git_llvm_rev.LLVMConfig(
             remote=git_utils.CROS_EXTERNAL_REMOTE,
             dir=llvm_dir,
         )
         upstream_main_branch = "upstream/main"
+        interesting_shas = _find_interesting_chromeos_shas(
+            chromeos_path,
+            llvm_config=llvm_config,
+            upstream_main_branch=upstream_main_branch,
+        )
     elif opts.repository == "android":
         interesting_shas = _find_interesting_android_shas(
             opts.android_llvm_toolchain_dir

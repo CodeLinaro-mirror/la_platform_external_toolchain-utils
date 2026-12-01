@@ -13,6 +13,7 @@ from unittest import mock
 
 from cros_utils import bugs
 from cros_utils import tiny_render
+from llvm_tools import cros_llvm_repo
 from llvm_tools import git_llvm_rev
 from llvm_tools import nightly_revert_checker
 
@@ -564,3 +565,52 @@ class ShouldIgnoreRevertTest(unittest.TestCase):
                 ),
                 is_old,
             )
+
+
+class SelectIntermediateChromeOSShasTest(unittest.TestCase):
+    """Tests for _select_intermediate_chromeos_shas."""
+
+    def test_selects_deduped_sorted_intermediate_branches(self) -> None:
+        branches = [
+            # Below current_rev -> excluded.
+            cros_llvm_repo.LLVMBranch(rev=580000, branch_number=1),
+            # Equal to current_rev -> excluded.
+            cros_llvm_repo.LLVMBranch(rev=596125, branch_number=1),
+            # Strictly between current_rev and next_rev (out of order + duped).
+            cros_llvm_repo.LLVMBranch(rev=620000, branch_number=1),
+            cros_llvm_repo.LLVMBranch(rev=614150, branch_number=2),
+            cros_llvm_repo.LLVMBranch(rev=614150, branch_number=1),
+            # Equal to next_rev -> excluded.
+            cros_llvm_repo.LLVMBranch(rev=639965, branch_number=1),
+            # Above next_rev -> excluded.
+            cros_llvm_repo.LLVMBranch(rev=650000, branch_number=1),
+        ]
+        result = nightly_revert_checker._select_intermediate_chromeos_shas(
+            branches,
+            current_rev=596125,
+            next_rev=639965,
+            rev_to_sha=lambda rev: f"sha_r{rev}",
+        )
+        self.assertEqual(
+            result,
+            [
+                ("llvm-r614150", "sha_r614150"),
+                ("llvm-r620000", "sha_r620000"),
+            ],
+        )
+
+    def test_skips_when_current_not_before_next(self) -> None:
+        branches = [cros_llvm_repo.LLVMBranch(rev=614150, branch_number=1)]
+
+        def fail_if_called(rev: int) -> str:
+            raise AssertionError(f"unexpected rev_to_sha({rev})")
+
+        self.assertEqual(
+            nightly_revert_checker._select_intermediate_chromeos_shas(
+                branches,
+                current_rev=639965,
+                next_rev=596125,
+                rev_to_sha=fail_if_called,
+            ),
+            [],
+        )
