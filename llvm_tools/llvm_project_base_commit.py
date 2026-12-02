@@ -65,12 +65,7 @@ def write_base_changes(
     chromiumos_overlay: Path,
 ) -> None:
     """Make changes which represents the base of a ChromeOS branch."""
-    toolchain_utils_copy_files = (
-        "OWNERS",
-        "OWNERS.toolchain",
-    )
-    for copy_file in toolchain_utils_copy_files:
-        shutil.copy(toolchain_utils_dir / copy_file, llvm_src_dir / copy_file)
+    shutil.copy(toolchain_utils_dir / "OWNERS", llvm_src_dir / "OWNERS")
     symlink_files = (
         "GEMINI.md",
         "PRESUBMIT.cfg",

@@ -119,7 +119,6 @@ class TestVerifyPatchConsistency(test_helpers.TempDirTestCase):
         #
         #   toolchain-utils/
         #     OWNERS
-        #     OWNERS.toolchain
         #   sys-devel/llvm/
         #     llvm-9999.ebuild
         #   llvm-project/
@@ -129,7 +128,6 @@ class TestVerifyPatchConsistency(test_helpers.TempDirTestCase):
         fake_toolchain_utils = tempdir / "toolchain-utils"
         fake_toolchain_utils.mkdir()
         (fake_toolchain_utils / "OWNERS").touch()
-        (fake_toolchain_utils / "OWNERS.toolchain").touch()
         fake_patches_json_path = tempdir / "PATCHES.json"
         fake_chromiumos_overlay = tempdir / "chromiumos-overlay"
         for p in patch_utils.CHROMEOS_LLVM_SUBPACKAGES:
