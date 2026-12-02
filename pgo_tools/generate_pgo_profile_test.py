@@ -61,3 +61,42 @@ class Test(test_helpers.TempDirTestCase):
             self.assertIn(p, run_cmd)
         self.assertNotIn(not_a_profile, run_cmd)
         self.assertIn(f"--output={result}", run_cmd)
+
+    @mock.patch.object(pgo_utils, "run", autospec=True)
+    def test_workload_runner_cmake_cross_flags(
+        self, mock_run: mock.MagicMock
+    ) -> None:
+        tempdir = self.make_tempdir()
+        runner = generate_pgo_profile.WorkloadRunner(
+            profraw_dir=tempdir / "profiles",
+            target_dir=tempdir / "workloads",
+            out_dir=tempdir / "out",
+        )
+
+        for triple, expected_arch in (
+            (generate_pgo_profile.HOST_TRIPLE, None),
+            ("x86_64-cros-linux-gnu", "x86_64"),
+            ("armv7a-cros-linux-gnueabihf", "armv7a"),
+            ("aarch64-cros-linux-gnu", "aarch64"),
+        ):
+            with self.subTest(triple=triple):
+                mock_run.reset_mock()
+                runner.run(triple)
+
+                cmake_cmd = mock_run.call_args_list[0].args[0]
+                actual_flags = [
+                    arg
+                    for arg in cmake_cmd
+                    if str(arg).startswith(
+                        ("-DCMAKE_SYSTEM_NAME=", "-DCMAKE_SYSTEM_PROCESSOR=")
+                    )
+                ]
+                expected_flags = (
+                    [
+                        "-DCMAKE_SYSTEM_NAME=Linux",
+                        f"-DCMAKE_SYSTEM_PROCESSOR={expected_arch}",
+                    ]
+                    if expected_arch
+                    else []
+                )
+                self.assertEqual(actual_flags, expected_flags)

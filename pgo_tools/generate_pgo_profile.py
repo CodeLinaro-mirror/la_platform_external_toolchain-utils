@@ -351,6 +351,18 @@ class WorkloadRunner:
             "-DABSL_FIND_GOOGLETEST=OFF",
         ]
 
+        if triple != HOST_TRIPLE:
+            # b/592680351: Passing CMAKE_SYSTEM_NAME puts CMake in
+            # cross-compiling mode so it preserves CMAKE_SYSTEM_PROCESSOR
+            # instead of resetting it to the host architecture (which causes
+            # Abseil to pass x86_64 flags like -maes/-msse4.1 to arm/aarch64
+            # compilers).
+            arch = triple.split("-", 1)[0]
+            cmake_command += (
+                "-DCMAKE_SYSTEM_NAME=Linux",
+                f"-DCMAKE_SYSTEM_PROCESSOR={arch}",
+            )
+
         if extra_cflags:
             cmake_command += (
                 f"-DCMAKE_C_FLAGS={extra_cflags}",
