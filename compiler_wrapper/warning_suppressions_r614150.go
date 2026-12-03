@@ -66,6 +66,10 @@ func warningSuppressionsForLLVM_r614150(packageNameAndCategory string) []string 
 	// e.g., amd64-generic-cq: https://ci.chromium.org/b/8667721620709718129.
 	case "net-wireless/floss":
 		return []string{"-Wno-unused-but-set-global"}
+	// Observed on *-flossnext-release-main after the r614150 roll (b/592037111).
+	// e.g., cherry-flossnext-release-main: https://ci.chromium.org/b/8663655201757142289.
+	case "net-wireless/floss-upstream":
+		return []string{"-Wno-unused-but-set-global"}
 	// Observed and suppressed on 65 builders during testing.
 	// e.g., amd64-generic-cq: https://ci.chromium.org/b/8667721620709718129.
 	case "sys-apps/frecon":
