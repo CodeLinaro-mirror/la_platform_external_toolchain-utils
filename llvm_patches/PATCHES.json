@@ -1667,5 +1667,20 @@
       "from": 639965,
       "until": 644340
     }
+  },
+  {
+    "metadata": {
+      "author": "",
+      "info": [],
+      "title": "Reapply \"Check for unsupported target options even with -Qunused-arguments (#141698)\""
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "Reapply-Check-for-unsupported-target-options-even-with-Qunused-arguments-141698-.patch",
+    "version_range": {
+      "from": 577011,
+      "until": 639966
+    }
   }
 ]
