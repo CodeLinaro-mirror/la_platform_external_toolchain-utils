@@ -98,21 +98,6 @@
     "platforms": [
       "chromiumos"
     ],
-    "rel_patch_path": "lld-10.0-invoke-name-v2.patch",
-    "version_range": {
-      "from": 502154,
-      "until": 596125
-    }
-  },
-  {
-    "metadata": {
-      "author": "George Burgess IV <gbiv@google.com>",
-      "info": [],
-      "title": "Uses argv[0] to get host system information. Created\na wrapper of LLD and real lld becomes lld.elf so the LLD\ncannot get the host system information and dies"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
     "rel_patch_path": "lld-10.0-invoke-name-v3.patch",
     "version_range": {
       "from": 596125,
@@ -465,22 +450,6 @@
       "android",
       "chromiumos"
     ],
-    "rel_patch_path": "Disable-unsigned-integer-overflow-checks-for-s.patch",
-    "version_range": {
-      "from": 574158,
-      "until": 596125
-    }
-  },
-  {
-    "metadata": {
-      "author": "Sharjeel Khan <sharjeelkhan@google.com>",
-      "info": [],
-      "title": "Disable unsigned-integer-overflow checks for std::sort"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
     "rel_patch_path": "v2-Disable-unsigned-integer-overflow-checks-for-s.patch",
     "version_range": {
       "from": 596125,
@@ -500,21 +469,6 @@
     "version_range": {
       "from": 639965,
       "until": null
-    }
-  },
-  {
-    "metadata": {
-      "info": [],
-      "title": "[UPSTREAM] ValueMapper: Delete unused initializers of replaced appending globals."
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/1f38d49ebe96417e368a567efa4d650b8a9ac30f.patch",
-    "version_range": {
-      "from": 574158,
-      "until": 597042
     }
   },
   {
@@ -549,68 +503,6 @@
   },
   {
     "metadata": {
-      "author": "Alex Bradbury <asb@igalia.com>",
-      "info": [],
-      "original_sha": "a314b3b401b5f9e6218d863bfcc29393e1b6f447",
-      "title": "[MachineCopyPropagation] Remove logic to recognise and delete no-op moves produced after forwarded uses (#167336)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/a314b3b401b5f9e6218d863bfcc29393e1b6f447.patch",
-    "version_range": {
-      "from": 567963,
-      "until": 596943
-    }
-  },
-  {
-    "metadata": {
-      "author": "Sam Clegg <sbc@chromium.org>",
-      "info": [],
-      "original_sha": "0baf5a0496a50ffa9f47b76087cb66980a1f713e",
-      "title": "Revert \"Silence -Wunused-parameter warnings in Unwind-wasm.c\" (#175776)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/0baf5a0496a50ffa9f47b76087cb66980a1f713e.patch",
-    "version_range": {
-      "from": 565502,
-      "until": 609367
-    }
-  },
-  {
-    "metadata": {
-      "info": [],
-      "title": "[UPSTREAM] [InstSimplify] Fix Compilation Hang in simplifyExtractValueInst (#190279)"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/4a6adf42d80a91f79c9c7c8d0c7801f9575d40dd.patch",
-    "version_range": {
-      "from": 563880,
-      "until": 613667
-    }
-  },
-  {
-    "metadata": {
-      "info": [],
-      "title": "[BACKPORT] [lldb][lldb-server] Fix zip file lookup ignoring last entry in the zip file (#173966)"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/5ed875a06cb0a6d543f719ad72df2a1660e42cb9.patch",
-    "version_range": {
-      "from": 574158,
-      "until": 608878
-    }
-  },
-  {
-    "metadata": {
       "author": "",
       "info": [],
       "title": "Revert \"Check for unsupported target options even with -Qunused-arguments (#141698)\""
@@ -622,36 +514,6 @@
     "version_range": {
       "from": 577011,
       "until": 639966
-    }
-  },
-  {
-    "metadata": {
-      "author": "Volodymyr Turanskyy <vturanskyy@gmail.com>",
-      "info": [],
-      "title": "[libc++] Add support for picolibc and newlib in RUNTIMES_USE_LIBC"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/a6643f27ecdaaff2945a1acd213a745c1526c525.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 598857
-    }
-  },
-  {
-    "metadata": {
-      "author": "Jordan Abrahams-Whitehead <ajordanr@google.com>",
-      "info": [],
-      "title": "[clang][Driver] Add -fexperimental-gccadjacent flag"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "Add-fexperimental-gccadjacent-flag.patch",
-    "version_range": {
-      "from": 584947,
-      "until": 596125
     }
   },
   {
@@ -732,214 +594,6 @@
   },
   {
     "metadata": {
-      "author": "Eli Friedman <efriedma@qti.qualcomm.com>",
-      "info": [],
-      "original_sha": "9471fabf8ab15b1dc03834a1b7b7d20a038a4656",
-      "title": "[clang] Fix issues with const/pure on varargs function. (#190252)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/9471fabf8ab15b1dc03834a1b7b7d20a038a4656.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 613403
-    }
-  },
-  {
-    "metadata": {
-      "author": "Fangrui Song <i@maskray.me>",
-      "info": [],
-      "original_sha": "88bd3f475bd8083bfc8ddc5eaa15ef7ba1d999a4",
-      "title": "[clang] Adjust -pedantic-errors -WX/-Wno-error=X interaction (#184756)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/88bd3f475bd8083bfc8ddc5eaa15ef7ba1d999a4.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 610011
-    }
-  },
-  {
-    "metadata": {
-      "author": "Aiden Grossman <aidengrossman@google.com>",
-      "info": [],
-      "original_sha": "7fb92cdf5fa69423b4b99259057eb8de813c1344",
-      "title": "[Benchmark] Fix warnings around usage of __COUNTER__ (#184524)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/7fb92cdf5fa69423b4b99259057eb8de813c1344.patch",
-    "version_range": {
-      "from": 595908,
-      "until": 609255
-    }
-  },
-  {
-    "metadata": {
-      "author": "Matt Arsenault <Matthew.Arsenault@amd.com>",
-      "info": [],
-      "original_sha": "044e0f041d5c02ae3b4e44bab4647008ff497d9f",
-      "title": "Revert \"IR: Remove null UseList checks in hasNUses methods (#165929)\" (#166500)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/044e0f041d5c02ae3b4e44bab4647008ff497d9f.patch",
-    "version_range": {
-      "from": 596036,
-      "until": 596190
-    }
-  },
-  {
-    "metadata": {
-      "author": "Petr Hosek <phosek@google.com>",
-      "info": [],
-      "original_sha": "7e043364cf1f267380b2be955901b28ede9ca8eb",
-      "title": "Revert \"[DFAJumpThreading] Enable DFAJumpThread by default.\" (#167352)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/7e043364cf1f267380b2be955901b28ede9ca8eb.patch",
-    "version_range": {
-      "from": 596037,
-      "until": 596871
-    }
-  },
-  {
-    "metadata": {
-      "author": "Brad Smith <brad@comstyle.com>",
-      "info": [],
-      "original_sha": "b0e98426f390c3f0d86c3a2c860a6d980a91e5de",
-      "title": "Revert \"[FMV][AArch64] Add initial AT_HWCAP3 / AT_HWCAP4 support (#161595)\" (#171071)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/b0e98426f390c3f0d86c3a2c860a6d980a91e5de.patch",
-    "version_range": {
-      "from": 593099,
-      "until": 599761
-    }
-  },
-  {
-    "metadata": {
-      "author": "Vitaly Buka <vitalybuka@google.com>",
-      "info": [],
-      "original_sha": "af098e009695c07d5f56d1d8a1f9c8380919f26d",
-      "title": "Revert \"[ubsan_minimal] Allow UBSan handler from Minimal runtime to accept arguments (#152192)\" (#168812)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/af098e009695c07d5f56d1d8a1f9c8380919f26d.patch",
-    "version_range": {
-      "from": 585605,
-      "until": 598173
-    }
-  },
-  {
-    "metadata": {
-      "author": "Thurston Dang <thurston@google.com>",
-      "info": [],
-      "original_sha": "f270256b4393bd2406a503f1fa5d7a8f9a51f91b",
-      "title": "[X86] Avoid assertion failure with implicit immediates for AMX tile dimensions (#174128)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/f270256b4393bd2406a503f1fa5d7a8f9a51f91b.patch",
-    "version_range": {
-      "from": 595694,
-      "until": 601944
-    }
-  },
-  {
-    "metadata": {
-      "author": "Joel E. Denny <jdenny.ornl@gmail.com>",
-      "info": [],
-      "original_sha": "b8ef25aa643761233dc5b74d9fb7c38a2064d9c7",
-      "title": "[PGO] Fix zeroed estimated trip count (#167792)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/b8ef25aa643761233dc5b74d9fb7c38a2064d9c7.patch",
-    "version_range": {
-      "from": 590166,
-      "until": 598558
-    }
-  },
-  {
-    "metadata": {
-      "author": "Eli Friedman <efriedma@qti.qualcomm.com>",
-      "info": [],
-      "original_sha": "bd3b163dce306040e2fa8d3bf5eef2385fc0bb37",
-      "title": "Revert \"[InstCombine] Allow freezing multiple operands (#154336)\" (#182769)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/bd3b163dce306040e2fa8d3bf5eef2385fc0bb37.patch",
-    "version_range": {
-      "from": 587792,
-      "until": 608033
-    }
-  },
-  {
-    "metadata": {
-      "author": "Alexander Belyaev <pifon@google.com>",
-      "info": [],
-      "original_sha": "7ee0e0f956ac2c9e601132a9efbb163f5a81893f",
-      "title": "Revert \"[LICM] Sink unused l-invariant loads in preheader. #157559\""
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/7ee0e0f956ac2c9e601132a9efbb163f5a81893f.patch",
-    "version_range": {
-      "from": 595559,
-      "until": 597375
-    }
-  },
-  {
-    "metadata": {
-      "author": "Nikolas Klauser <nikolasklauser@berlin.de>",
-      "info": [],
-      "original_sha": "9d2303103288f6110622644f78dbd26c8bcf28d5",
-      "title": "[libc++] Only make comparators transparent in __tree if they don't cause a conversion (#179453)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/9d2303103288f6110622644f78dbd26c8bcf28d5.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 606550
-    }
-  },
-  {
-    "metadata": {
-      "author": "Nikolas Klauser <nikolasklauser@berlin.de>",
-      "info": [],
-      "original_sha": "befaa35212dbaac39cd76a8dc748e4df7c90a0d9",
-      "title": "[libc++] Fix passing through object to comparisons in __tree (#186341)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/befaa35212dbaac39cd76a8dc748e4df7c90a0d9.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 611338
-    }
-  },
-  {
-    "metadata": {
       "author": "Jonathan Thackray <jonathan.thackray@arm.com>",
       "info": [],
       "original_sha": "a48159df9ce57c2bf377588b52563966865514a2",
@@ -971,54 +625,6 @@
   },
   {
     "metadata": {
-      "author": "hjagasiaAMD <harsha.jagasia@amd.com>",
-      "info": [],
-      "original_sha": "a76750e6de6aba2223097dc505578556ec245d50",
-      "title": "Revert \"[SimplifyCFG] Extend jump-threading to allow live local defs … (#190269)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/a76750e6de6aba2223097dc505578556ec245d50.patch",
-    "version_range": {
-      "from": 584832,
-      "until": 613309
-    }
-  },
-  {
-    "metadata": {
-      "author": "Matheus Izvekov <mizvekov@gmail.com>",
-      "info": [],
-      "original_sha": "83965ad10c1e8af42fba460152f7c90c0e2aa6f0",
-      "title": "[clang] use canonical arguments for checking function template constraints (#186889)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/83965ad10c1e8af42fba460152f7c90c0e2aa6f0.patch",
-    "version_range": {
-      "from": 592656,
-      "until": 611027
-    }
-  },
-  {
-    "metadata": {
-      "author": "Naveen Seth Hanig <naveen.hanig@outlook.com>",
-      "info": [],
-      "original_sha": "534f334b84ad02fd0e6878e4ed27c6079a8e67a9",
-      "title": "Revert \"Reland [clang][modules-driver] Add scanner to detect C++20 module presence (#153497)\" (2nd Attempt) (#172701)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/534f334b84ad02fd0e6878e4ed27c6079a8e67a9.patch",
-    "version_range": {
-      "from": 586924,
-      "until": 600981
-    }
-  },
-  {
-    "metadata": {
       "author": "",
       "info": [],
       "title": "Revert \"cros: add user-enumeration patch\""
@@ -1030,22 +636,6 @@
     "version_range": {
       "from": null,
       "until": 614150
-    }
-  },
-  {
-    "metadata": {
-      "author": "Jordan R AW <ajordanr@google.com>",
-      "info": [],
-      "original_sha": "7e735ea180fe6d199dd71dacf4396bcbbb3bbb3c",
-      "title": "[compiler-rt][cmake] v2: Fix check_cxx_compiler_flag calls (#197529)"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/7e735ea180fe6d199dd71dacf4396bcbbb3bbb3c.patch",
-    "version_range": {
-      "from": 584947,
-      "until": 596125
     }
   },
   {
@@ -1121,72 +711,6 @@
     "version_range": {
       "from": 596125,
       "until": 616013
-    }
-  },
-  {
-    "metadata": {
-      "author": "",
-      "info": [],
-      "title": "symlink presubmit to toolchain-utils"
-    },
-    "platforms": [
-      "chromiumos"
-    ],
-    "rel_patch_path": "symlink-presubmit-to-toolchain-utils.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 596126
-    }
-  },
-  {
-    "metadata": {
-      "author": "Simon Pilgrim <llvm-dev@redking.me.uk>",
-      "info": [],
-      "original_sha": "28e024fb9d42fd44e0ad70638da0b6a12ba544dc",
-      "title": "[X86] narrowBitOpRMW - allow additional uses of the BTC/R/S result (#166376)"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/28e024fb9d42fd44e0ad70638da0b6a12ba544dc.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 596209
-    }
-  },
-  {
-    "metadata": {
-      "author": "Simon Pilgrim <llvm-dev@redking.me.uk>",
-      "info": [],
-      "original_sha": "ee0818a1f1fab4303eeb1263ac1f6b22f3fe2110",
-      "title": "[X86] Add test coverage for #166744 (#166745)"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/ee0818a1f1fab4303eeb1263ac1f6b22f3fe2110.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 596366
-    }
-  },
-  {
-    "metadata": {
-      "author": "Simon Pilgrim <llvm-dev@redking.me.uk>",
-      "info": [],
-      "original_sha": "0663710a59e643716f6b2b3e86c7b4a007c2db07",
-      "title": "[X86] narrowBitOpRMW/combineTruncate - don't retain pointer info for unknown offset load/stores (#166752)"
-    },
-    "platforms": [
-      "android",
-      "chromiumos"
-    ],
-    "rel_patch_path": "cherry/0663710a59e643716f6b2b3e86c7b4a007c2db07.patch",
-    "version_range": {
-      "from": 596125,
-      "until": 596368
     }
   },
   {
