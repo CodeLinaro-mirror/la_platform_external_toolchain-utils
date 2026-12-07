@@ -1,0 +1,358 @@
+From 25e3046cdec6687ce76eeeba79807ae86e5d11db Mon Sep 17 00:00:00 2001
+From: George Burgess IV <gbiv@google.com>
+Date: Fri, 20 Nov 2026 04:24:06 -0700
+Subject: [PATCH] Revert "[Clang][AArch64] Diagnose invalid FPM scale arguments
+ (#227722)"
+
+This reverts commit 22287cb048390352d95d8a4925dfb9f96835444d.
+
+#227722 registered `__arm_set_fpm_{lscale,nscale,lscale2}` as target
+builtins with `"uint64_t"` / `"int64_t"` types derived from
+`TargetInfo::getInt64Type()` (`unsigned long` / `long` on LP64
+`aarch64-cros-linux-gnu`), while declaring them in `arm_vector_types.h`
+using `<stdint.h>`'s `uint64_t` / `int64_t`.
+
+Linux's arm64 `arch/arm64/include/asm/neon-intrinsics.h` redefines
+`__INT64_TYPE__` and `__UINT64_TYPE__` to `long long` and `unsigned long
+long` before `#include <arm_neon.h>` (with `-nostdinc`) to match the
+kernel's `int-ll64.h` types. Because Clang's builtin table ignores those
+macro redefinitions, every arm64 ChromeOS kernel branch (`v5.4` through
+`v6.12`) fails to compile with conflicting types on those three
+functions.
+
+Upstream PRs #234780 and #236230 were closed in favor of fixing the
+kernel headers upstream
+(https://lore.kernel.org/r/20261029135020.272082-6-ardb+git@google.com/),
+which has not landed in mainline or stable kernels yet (and #238025 only
+fixed C++ linkage). Revert #227722 temporarily until the kernel header
+cleanup lands and is backported across active ChromeOS kernel trees.
+
+Revert and investigation by Gemini, reviewed by me.
+
+TAG=agy
+CONV=352b9cb4-af3a-4cab-bd47-255118451dd5
+BUG=b:582737555
+TEST=emerge sys-devel/llvm; emerge-arm64-generic chromeos-kernel-5_15
+
+patch.cherry: false
+patch.platforms: chromiumos
+patch.version_range.from: 639965
+patch.version_range.until: null
+
+---
+ clang/include/clang/Basic/BuiltinHeaders.def |  1 -
+ clang/include/clang/Basic/BuiltinsAArch64.td |  6 --
+ clang/lib/CodeGen/TargetBuiltins/ARM.cpp     | 31 ----------
+ clang/lib/Sema/SemaARM.cpp                   | 30 +---------
+ clang/test/CodeGen/AArch64/fpm-helpers.c     | 45 +-------------
+ clang/test/Sema/aarch64-fpm-helpers.c        | 63 --------------------
+ clang/utils/TableGen/NeonEmitter.cpp         | 17 +++++-
+ 7 files changed, 18 insertions(+), 175 deletions(-)
+ delete mode 100644 clang/test/Sema/aarch64-fpm-helpers.c
+
+diff --git a/clang/include/clang/Basic/BuiltinHeaders.def b/clang/include/clang/Basic/BuiltinHeaders.def
+index c655d21682e8..5cf322743b56 100644
+--- a/clang/include/clang/Basic/BuiltinHeaders.def
++++ b/clang/include/clang/Basic/BuiltinHeaders.def
+@@ -13,7 +13,6 @@
+ 
+ HEADER(NO_HEADER, nullptr)
+ HEADER(ARM_ACLE_H, "arm_acle.h")
+-HEADER(ARM_VECTOR_TYPES_H, "arm_vector_types.h")
+ HEADER(BLOCKS_H, "Blocks.h")
+ HEADER(COMPLEX_H, "complex.h")
+ HEADER(CTYPE_H, "ctype.h")
+diff --git a/clang/include/clang/Basic/BuiltinsAArch64.td b/clang/include/clang/Basic/BuiltinsAArch64.td
+index 729045d8eb51..30aa3d526cbb 100644
+--- a/clang/include/clang/Basic/BuiltinsAArch64.td
++++ b/clang/include/clang/Basic/BuiltinsAArch64.td
+@@ -48,12 +48,6 @@ def sev     : AArch64Builtin<"void ()">;
+ def sevl    : AArch64Builtin<"void ()">;
+ def chkfeat : AArch64Builtin<"uint64_t (uint64_t)">;
+ 
+-let Attributes = [NoThrow, RequireDeclaration], Header = "arm_vector_types.h" in {
+-        def __arm_set_fpm_lscale  : AArch64NoPrefixTargetLibBuiltin<"uint64_t (uint64_t, uint64_t)">;
+-        def __arm_set_fpm_nscale  : AArch64NoPrefixTargetLibBuiltin<"uint64_t (uint64_t, int64_t)">;
+-        def __arm_set_fpm_lscale2 : AArch64NoPrefixTargetLibBuiltin<"uint64_t (uint64_t, uint64_t)">;
+-}
+-
+ let Attributes = [RequireDeclaration], Languages = "ALL_LANGUAGES", Header = "arm_acle.h" in {
+ 	def __yield : AArch64NoPrefixTargetLibBuiltin<"void ()">;
+ 	def __wfe   : AArch64NoPrefixTargetLibBuiltin<"void ()">;
+diff --git a/clang/lib/CodeGen/TargetBuiltins/ARM.cpp b/clang/lib/CodeGen/TargetBuiltins/ARM.cpp
+index fcd765aa64d0..2f2c6dc513c5 100644
+--- a/clang/lib/CodeGen/TargetBuiltins/ARM.cpp
++++ b/clang/lib/CodeGen/TargetBuiltins/ARM.cpp
+@@ -4891,37 +4891,6 @@ Value *CodeGenFunction::EmitAArch64BuiltinExpr(unsigned BuiltinID,
+     MTEIntrinsicID = Intrinsic::aarch64_subp; break;
+   }
+ 
+-  if (BuiltinID == clang::AArch64::BI__arm_set_fpm_lscale) {
+-    Value *FPM = EmitScalarExpr(E->getArg(0));
+-    Value *Scale = EmitScalarExpr(E->getArg(1));
+-    Scale = Builder.CreateAnd(Scale, Builder.getInt64(0x7f));
+-
+-    Value *MaskedFPM = Builder.CreateAnd(FPM, Builder.getInt64(~0x7f0000ULL));
+-    Value *ShiftedScale = Builder.CreateShl(Scale, Builder.getInt64(16));
+-
+-    return Builder.CreateOr(MaskedFPM, ShiftedScale);
+-  }
+-  if (BuiltinID == clang::AArch64::BI__arm_set_fpm_nscale) {
+-    Value *FPM = EmitScalarExpr(E->getArg(0));
+-    Value *Scale = EmitScalarExpr(E->getArg(1));
+-    Scale = Builder.CreateAnd(Scale, Builder.getInt64(0xff));
+-
+-    Value *MaskedFPM = Builder.CreateAnd(FPM, Builder.getInt64(~0xff000000ULL));
+-    Value *ShiftedScale = Builder.CreateShl(Scale, Builder.getInt64(24));
+-
+-    return Builder.CreateOr(MaskedFPM, ShiftedScale);
+-  }
+-  if (BuiltinID == clang::AArch64::BI__arm_set_fpm_lscale2) {
+-    Value *FPM = EmitScalarExpr(E->getArg(0));
+-    Value *Scale = EmitScalarExpr(E->getArg(1));
+-    Scale = Builder.CreateAnd(Scale, Builder.getInt64(0x3f));
+-
+-    Value *LowFPM = Builder.CreateAnd(FPM, Builder.getInt64(~0x3f00000000ULL));
+-    Value *ShiftedScale = Builder.CreateShl(Scale, Builder.getInt64(32));
+-
+-    return Builder.CreateOr(LowFPM, ShiftedScale);
+-  }
+-
+   if (MTEIntrinsicID != Intrinsic::not_intrinsic) {
+     if (MTEIntrinsicID == Intrinsic::aarch64_irg) {
+       Value *Pointer = EmitScalarExpr(E->getArg(0));
+diff --git a/clang/lib/Sema/SemaARM.cpp b/clang/lib/Sema/SemaARM.cpp
+index 2e8b90def626..07f2a102616e 100644
+--- a/clang/lib/Sema/SemaARM.cpp
++++ b/clang/lib/Sema/SemaARM.cpp
+@@ -1160,26 +1160,6 @@ bool SemaARM::CheckARMBuiltinExclusiveCall(const TargetInfo &TI,
+   return false;
+ }
+ 
+-static bool checkFPMScaleIfConstant(Sema &S, CallExpr *Call, unsigned ArgNum,
+-                                    int64_t Low, int64_t High) {
+-  Expr *Arg = Call->getArg(ArgNum);
+-
+-  if (Arg->isTypeDependent() || Arg->isValueDependent())
+-    return false;
+-
+-  std::optional<llvm::APSInt> Value = Arg->getIntegerConstantExpr(S.Context);
+-
+-  // Runtime value: accept it.
+-  if (!Value)
+-    return false;
+-
+-  if (*Value < Low || *Value > High)
+-    return S.Diag(Call->getBeginLoc(), diag::warn_argument_invalid_range)
+-           << toString(*Value, 10) << Low << High << Arg->getSourceRange();
+-
+-  return false;
+-}
+-
+ bool SemaARM::CheckARMBuiltinFunctionCall(const TargetInfo &TI,
+                                           unsigned BuiltinID,
+                                           CallExpr *TheCall) {
+@@ -1213,6 +1193,7 @@ bool SemaARM::CheckARMBuiltinFunctionCall(const TargetInfo &TI,
+     return true;
+   if (CheckCDEBuiltinFunctionCall(TI, BuiltinID, TheCall))
+     return true;
++
+   // For intrinsics which take an immediate value as part of the instruction,
+   // range check them here.
+   // FIXME: VFP Intrinsics should error if VFP not present.
+@@ -1370,15 +1351,6 @@ bool SemaARM::CheckAArch64BuiltinFunctionCall(const TargetInfo &TI,
+   if (CheckSMEBuiltinFunctionCall(BuiltinID, TheCall))
+     return true;
+ 
+-  if (BuiltinID == AArch64::BI__arm_set_fpm_lscale)
+-    return checkFPMScaleIfConstant(SemaRef, TheCall, 1, 0, 127);
+-
+-  if (BuiltinID == AArch64::BI__arm_set_fpm_nscale)
+-    return checkFPMScaleIfConstant(SemaRef, TheCall, 1, -128, 127);
+-
+-  if (BuiltinID == AArch64::BI__arm_set_fpm_lscale2)
+-    return checkFPMScaleIfConstant(SemaRef, TheCall, 1, 0, 63);
+-
+   // For intrinsics which take an immediate value as part of the instruction,
+   // range check them here.
+   unsigned i = 0, l = 0, u = 0;
+diff --git a/clang/test/CodeGen/AArch64/fpm-helpers.c b/clang/test/CodeGen/AArch64/fpm-helpers.c
+index d0984cdcbaff..6264b5caeb4f 100644
+--- a/clang/test/CodeGen/AArch64/fpm-helpers.c
++++ b/clang/test/CodeGen/AArch64/fpm-helpers.c
+@@ -132,19 +132,6 @@ fpm_t test_of_cvt_2() {
+ //
+ fpm_t test_lscale() { return __arm_set_fpm_lscale(INIT_ZERO, 127); }
+ 
+-// CHECK-LABEL: define dso_local i64 @test_lscale_variable(
+-// CHECK-SAME: i64 noundef [[FPM:%.*]], i64 noundef [[SCALE:%.*]]) local_unnamed_addr #[[ATTR0]] {
+-// CHECK-NEXT:  [[ENTRY:.*:]]
+-// CHECK-NEXT:    [[TMP0:%.*]] = and i64 [[FPM]], -8323073
+-// CHECK-NEXT:    [[TMP1:%.*]] = shl i64 [[SCALE]], 16
+-// CHECK-NEXT:    [[TMP2:%.*]] = and i64 [[TMP1]], 8323072
+-// CHECK-NEXT:    [[TMP3:%.*]] = or disjoint i64 [[TMP2]], [[TMP0]]
+-// CHECK-NEXT:    ret i64 [[TMP3]]
+-//
+-fpm_t test_lscale_variable(fpm_t fpm, uint64_t scale) {
+-  return __arm_set_fpm_lscale(fpm, scale);
+-}
+-
+ // CHECK-LABEL: define dso_local noundef i64 @test_lscale2(
+ // CHECK-SAME: ) local_unnamed_addr #[[ATTR0]] {
+ // CHECK-NEXT:  [[ENTRY:.*:]]
+@@ -152,53 +139,27 @@ fpm_t test_lscale_variable(fpm_t fpm, uint64_t scale) {
+ //
+ fpm_t test_lscale2() { return __arm_set_fpm_lscale2(INIT_ZERO, 63); }
+ 
+-// CHECK-LABEL: define dso_local i64 @test_lscale2_variable(
+-// CHECK-SAME: i64 noundef [[FPM:%.*]], i64 noundef [[SCALE:%.*]]) local_unnamed_addr #[[ATTR0]] {
+-// CHECK-NEXT:  [[ENTRY:.*:]]
+-// CHECK-NEXT:    [[TMP0:%.*]] = and i64 [[FPM]], -270582939649
+-// CHECK-NEXT:    [[TMP1:%.*]] = shl i64 [[SCALE]], 32
+-// CHECK-NEXT:    [[TMP2:%.*]] = and i64 [[TMP1]], 270582939648
+-// CHECK-NEXT:    [[TMP3:%.*]] = or disjoint i64 [[TMP2]], [[TMP0]]
+-// CHECK-NEXT:    ret i64 [[TMP3]]
+-//
+-fpm_t test_lscale2_variable(fpm_t fpm, uint64_t scale) {
+-  return __arm_set_fpm_lscale2(fpm, scale);
+-}
+-
+-// CHECK-LABEL: define dso_local noundef i64 @test_nscale_1(
++// CHECK-LABEL: define dso_local noundef range(i64 0, 4278190081) i64 @test_nscale_1(
+ // CHECK-SAME: ) local_unnamed_addr #[[ATTR0]] {
+ // CHECK-NEXT:  [[ENTRY:.*:]]
+ // CHECK-NEXT:    ret i64 2147483648
+ //
+ fpm_t test_nscale_1() { return __arm_set_fpm_nscale(INIT_ZERO, -128); }
+ 
+-// CHECK-LABEL: define dso_local noundef i64 @test_nscale_2(
++// CHECK-LABEL: define dso_local noundef range(i64 0, 4278190081) i64 @test_nscale_2(
+ // CHECK-SAME: ) local_unnamed_addr #[[ATTR0]] {
+ // CHECK-NEXT:  [[ENTRY:.*:]]
+ // CHECK-NEXT:    ret i64 2130706432
+ //
+ fpm_t test_nscale_2() { return __arm_set_fpm_nscale(INIT_ZERO, 127); }
+ 
+-// CHECK-LABEL: define dso_local noundef i64 @test_nscale_3(
++// CHECK-LABEL: define dso_local noundef range(i64 0, 4278190081) i64 @test_nscale_3(
+ // CHECK-SAME: ) local_unnamed_addr #[[ATTR0]] {
+ // CHECK-NEXT:  [[ENTRY:.*:]]
+ // CHECK-NEXT:    ret i64 4278190080
+ //
+ fpm_t test_nscale_3() { return __arm_set_fpm_nscale(INIT_ZERO, -1); }
+ 
+-// CHECK-LABEL: define dso_local i64 @test_nscale_variable(
+-// CHECK-SAME: i64 noundef [[FPM:%.*]], i64 noundef [[SCALE:%.*]]) local_unnamed_addr #[[ATTR0]] {
+-// CHECK-NEXT:  [[ENTRY:.*:]]
+-// CHECK-NEXT:    [[TMP0:%.*]] = and i64 [[FPM]], -4278190081
+-// CHECK-NEXT:    [[TMP1:%.*]] = shl i64 [[SCALE]], 24
+-// CHECK-NEXT:    [[TMP2:%.*]] = and i64 [[TMP1]], 4278190080
+-// CHECK-NEXT:    [[TMP3:%.*]] = or disjoint i64 [[TMP2]], [[TMP0]]
+-// CHECK-NEXT:    ret i64 [[TMP3]]
+-//
+-fpm_t test_nscale_variable(fpm_t fpm, int64_t scale) {
+-  return __arm_set_fpm_nscale(fpm, scale);
+-}
+-
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/clang/test/Sema/aarch64-fpm-helpers.c b/clang/test/Sema/aarch64-fpm-helpers.c
+deleted file mode 100644
+index d1f38efc7a17..000000000000
+--- a/clang/test/Sema/aarch64-fpm-helpers.c
++++ /dev/null
+@@ -1,63 +0,0 @@
+-// RUN: %clang_cc1 -triple aarch64 -fsyntax-only -verify -DUSE_NEON_H %s
+-// RUN: %clang_cc1 -triple aarch64 -fsyntax-only -verify -DUSE_SVE_H %s
+-// RUN: %clang_cc1 -triple aarch64 -fsyntax-only -verify -DUSE_SME_H %s
+-// RUN: %clang_cc1 -triple aarch64 -x c++ -fsyntax-only -verify -DUSE_NEON_H %s
+-// RUN: %clang_cc1 -triple aarch64 -x c++ -fsyntax-only -verify -DUSE_SVE_H %s
+-// RUN: %clang_cc1 -triple aarch64 -x c++ -fsyntax-only -verify -DUSE_SME_H %s
+-
+-// REQUIRES: aarch64-registered-target
+-
+-#ifdef USE_NEON_H
+-#include "arm_neon.h"
+-#endif
+-
+-#ifdef USE_SVE_H
+-#include "arm_sve.h"
+-#endif
+-
+-#ifdef USE_SME_H
+-#include "arm_sme.h"
+-#endif
+-
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-
+-void test_lscale(fpm_t fpm, uint64_t variable) {
+-  __arm_set_fpm_lscale(fpm, 0);
+-  __arm_set_fpm_lscale(fpm, 127);
+-  __arm_set_fpm_lscale(fpm, variable);
+-
+-  __arm_set_fpm_lscale(fpm, 128);
+-  // expected-error@-1 {{argument value 128 is outside the valid range [0, 127]}}
+-
+-  __arm_set_fpm_lscale(fpm, -1);
+-  // expected-error@-1 {{argument value 18446744073709551615 is outside the valid range [0, 127]}}
+-}
+-
+-void test_nscale(fpm_t fpm, int64_t variable) {
+-  __arm_set_fpm_nscale(fpm, -128);
+-  __arm_set_fpm_nscale(fpm, 127);
+-  __arm_set_fpm_nscale(fpm, variable);
+-
+-  __arm_set_fpm_nscale(fpm, -129);
+-  // expected-error@-1 {{argument value -129 is outside the valid range [-128, 127]}}
+-
+-  __arm_set_fpm_nscale(fpm, 128);
+-  // expected-error@-1 {{argument value 128 is outside the valid range [-128, 127]}}
+-}
+-
+-void test_lscale2(fpm_t fpm, uint64_t variable) {
+-  __arm_set_fpm_lscale2(fpm, 0);
+-  __arm_set_fpm_lscale2(fpm, 63);
+-  __arm_set_fpm_lscale2(fpm, variable);
+-
+-  __arm_set_fpm_lscale2(fpm, 64);
+-  // expected-error@-1 {{argument value 64 is outside the valid range [0, 63]}}
+-
+-  __arm_set_fpm_lscale2(fpm, -1);
+-  // expected-error@-1 {{argument value 18446744073709551615 is outside the valid range [0, 63]}}
+-}
+-#ifdef __cplusplus
+-}
+-#endif
+diff --git a/clang/utils/TableGen/NeonEmitter.cpp b/clang/utils/TableGen/NeonEmitter.cpp
+index e567a27032d1..6c90b55dbf64 100644
+--- a/clang/utils/TableGen/NeonEmitter.cpp
++++ b/clang/utils/TableGen/NeonEmitter.cpp
+@@ -2694,9 +2694,20 @@ __arm_set_fpm_overflow_cvt(fpm_t __fpm, enum __ARM_FPM_OVERFLOW __behaviour) {
+   return (__fpm & ~0x8000ull) | ((fpm_t)__behaviour << 15u);
+ }
+ 
+-__inline__ fpm_t __attribute__((__always_inline__, __nodebug__)) __arm_set_fpm_lscale(fpm_t __fpm, uint64_t __scale);
+-__inline__ fpm_t __attribute__((__always_inline__, __nodebug__)) __arm_set_fpm_nscale(fpm_t __fpm, int64_t __scale);
+-__inline__ fpm_t __attribute__((__always_inline__, __nodebug__))  __arm_set_fpm_lscale2(fpm_t __fpm, uint64_t __scale);
++static __inline__ fpm_t __attribute__((__always_inline__, __nodebug__))
++__arm_set_fpm_lscale(fpm_t __fpm, uint64_t __scale) {
++  return (__fpm & ~0x7f0000ull) | (__scale << 16u);
++}
++
++static __inline__ fpm_t __attribute__((__always_inline__, __nodebug__))
++__arm_set_fpm_nscale(fpm_t __fpm, int64_t __scale) {
++  return (__fpm & ~0xff000000ull) | (((fpm_t)__scale & 0xffu) << 24u);
++}
++
++static __inline__ fpm_t __attribute__((__always_inline__, __nodebug__))
++__arm_set_fpm_lscale2(fpm_t __fpm, uint64_t __scale) {
++  return (uint32_t)__fpm | (__scale << 32u);
++}
+ 
+ )";
+ 
+-- 
+2.39.5

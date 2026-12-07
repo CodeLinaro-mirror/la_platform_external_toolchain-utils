@@ -1,0 +1,91 @@
+From 28086cb5b86bf06d964d1a4e0d230066624f16a6 Mon Sep 17 00:00:00 2001
+From: crostc-worker
+ <crostc-worker@crostc-chrotomation.iam.gserviceaccount.com>
+Date: Mon, 25 May 2026 17:20:25 -0700
+Subject: [PATCH] [InstrProf] Do not emit metadata for zero values with zero
+ counts (#199380)
+
+If we have a indirect call site with a profile that has VP information
+for said callsite that only contains zero values with zero counts, we
+would start to emit invalid profile information after
+1d146967d51ba76b8379d9e12961aa23e5745701. VP metadata in this case is at
+best redundant with BFI. So we restrict metadata emission to only if we
+have a sufficient number of values for the VP metadata to be valid.
+
+BUG=b:582958547, b:587823407
+TEST=emerge sys-devel/llvm; compile r639965 ThinLTO+PGO;
+TEST=verify libLLVM*.a; emerge bpftool and autofdo
+
+patch.cherry: true
+patch.metadata.author: Aiden Grossman <aidengrossman@google.com>
+patch.metadata.original_sha: 97e7ee26b2b3ea695c1966498ee572acd1e40418
+patch.platforms: chromiumos
+patch.version_range.from: 614150
+patch.version_range.until: 619654
+
+---
+ llvm/lib/ProfileData/InstrProf.cpp               |  6 +++++-
+ .../PGOProfile/Inputs/indirect-call-vp-zeros.ll  | 16 ++++++++++++++++
+ .../PGOProfile/indirect-call-vp-zeros.ll         | 11 +++++++++++
+ 3 files changed, 32 insertions(+), 1 deletion(-)
+ create mode 100644 llvm/test/Transforms/PGOProfile/Inputs/indirect-call-vp-zeros.ll
+ create mode 100644 llvm/test/Transforms/PGOProfile/indirect-call-vp-zeros.ll
+
+diff --git a/llvm/lib/ProfileData/InstrProf.cpp b/llvm/lib/ProfileData/InstrProf.cpp
+index 4892095ca05a..d9ae1a6437bb 100644
+--- a/llvm/lib/ProfileData/InstrProf.cpp
++++ b/llvm/lib/ProfileData/InstrProf.cpp
+@@ -1393,7 +1393,11 @@ void annotateValueSite(Module &M, Instruction &Inst,
+     Vals.push_back(MDHelper.createConstant(
+         ConstantInt::get(Type::getInt64Ty(Ctx), ZeroCount)));
+   }
+-  Inst.setMetadata(LLVMContext::MD_prof, MDNode::get(Ctx, Vals));
++  // Only add metadata if we have at least one value. Otherwise we will end
++  // up adding invalid metadata in the case where the profile only has a
++  // zero value with a zero count.
++  if (Vals.size() >= 5)
++    Inst.setMetadata(LLVMContext::MD_prof, MDNode::get(Ctx, Vals));
+ }
+ 
+ MDNode *mayHaveValueProfileOfKind(const Instruction &Inst,
+diff --git a/llvm/test/Transforms/PGOProfile/Inputs/indirect-call-vp-zeros.ll b/llvm/test/Transforms/PGOProfile/Inputs/indirect-call-vp-zeros.ll
+new file mode 100644
+index 000000000000..fd0445305882
+--- /dev/null
++++ b/llvm/test/Transforms/PGOProfile/Inputs/indirect-call-vp-zeros.ll
+@@ -0,0 +1,16 @@
++:ir
++test_call
++# Func Hash:
++170957022131388415
++# Num Counters:
++1
++# Counter Values:
++130
++# Num Value Kinds:
++1
++# ValueKind = IPVK_IndirectCallTarget:
++0
++# NumValueSites:
++1
++1
++** External Symbol **:0
+diff --git a/llvm/test/Transforms/PGOProfile/indirect-call-vp-zeros.ll b/llvm/test/Transforms/PGOProfile/indirect-call-vp-zeros.ll
+new file mode 100644
+index 000000000000..92dd4bf66e29
+--- /dev/null
++++ b/llvm/test/Transforms/PGOProfile/indirect-call-vp-zeros.ll
+@@ -0,0 +1,11 @@
++; RUN: llvm-profdata merge %S/Inputs/indirect-call-vp-zeros.ll -o %t.profdata
++; RUN: opt < %s -passes=pgo-instr-use -pgo-test-profile-file=%t.profdata -S
++
++;; Check that if we have a profile with VP metadat that has only zero values
++;; with zero counts, we do not emit invalid VP metadata.
++
++define void @test_call(ptr %fptr) {
++entry:
++  call void %fptr()
++  ret void
++}
+-- 
+2.39.5

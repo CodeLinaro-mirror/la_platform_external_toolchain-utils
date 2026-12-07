@@ -1206,5 +1206,52 @@
       "from": 577011,
       "until": 639966
     }
+  },
+  {
+    "metadata": {
+      "author": "",
+      "info": [],
+      "title": "Revert \"[Clang][AArch64] Diagnose invalid FPM scale arguments (#227722)\""
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "Revert-Clang-AArch64-Diagnose-invalid-FPM-scale-arguments-227722-.patch",
+    "version_range": {
+      "from": 639965,
+      "until": null
+    }
+  },
+  {
+    "metadata": {
+      "author": "Aiden Grossman <aidengrossman@google.com>",
+      "info": [],
+      "original_sha": "1d146967d51ba76b8379d9e12961aa23e5745701",
+      "title": "[InstrProf] Deduplicate VP values"
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "cherry/1d146967d51ba76b8379d9e12961aa23e5745701.patch",
+    "version_range": {
+      "from": 614150,
+      "until": 618725
+    }
+  },
+  {
+    "metadata": {
+      "author": "Aiden Grossman <aidengrossman@google.com>",
+      "info": [],
+      "original_sha": "97e7ee26b2b3ea695c1966498ee572acd1e40418",
+      "title": "[InstrProf] Do not emit metadata for zero values with zero counts (#199380)"
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "cherry/97e7ee26b2b3ea695c1966498ee572acd1e40418.patch",
+    "version_range": {
+      "from": 614150,
+      "until": 619654
+    }
   }
 ]
