@@ -1,3 +1,0 @@
-# TODO(b/592256741): Delete once all consumers migrate to
-# chromiumos/owners:v1:/toolchain/OWNERS.toolchain.
-include chromiumos/owners:v1:/toolchain/OWNERS.toolchain
