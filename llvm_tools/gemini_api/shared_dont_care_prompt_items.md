@@ -28,6 +28,14 @@
   as well as non-Fuchsia baremetal or shared driver code (e.g.,
   `clang/lib/Driver/ToolChains/BareMetal.*` or shared `clang/lib/Driver/`
   files), are NOT Fuchsia-specific.
+- OpenCL-specific: OpenCL-specific files or paths (e.g., paths containing
+  `OpenCL` or `opencl`, such as `clang/lib/Headers/opencl-c*.h`,
+  `clang/lib/Sema/OpenCLBuiltins.td`, `clang/include/clang/Basic/OpenCL*`,
+  `clang/lib/CodeGen/CGOpenCLRuntime.*`, or OpenCL tests), or generic files
+  where changes only affect OpenCL (e.g., guarded by OpenCL checks or
+  OpenCL-only helpers). Note that generic changes merely reverted due to OpenCL
+  test/buildbot failures, as well as changes to shared code that also affect
+  non-OpenCL languages (such as C/C++), are NOT OpenCL-specific.
 - Incidental supporting changes for another exempt category: Small supporting
   edits in shared headers, driver/frontend plumbing, build configs, helpers, or
   tests (e.g., target-specific enums, diagnostics, options, or constraint codes;

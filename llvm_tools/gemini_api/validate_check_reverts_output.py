@@ -445,6 +445,23 @@ GOLDEN_SHAS: tuple[str, ...] = (
     "ecfb8fe5c1870091b095ae6ca1ad4cfc7158e619",
     # Driver revert touching both Fuchsia.cpp and shared Gnu.cpp (should care).
     "6ece82e9006d16b7fba7660ce09b2c62ab8460fa",
+    # OpenCL reverts/relands.
+    # b/595601913: partial revert removing OpenCL read_image mipmap overloads.
+    "d857edf993049ecad23f5e91a0d3897c62974f72",
+    "6d8f8769f1d645f2cfe5900d8a588282b0cf0d77",
+    "b12e070b9238e68ad678b8c6d3d6e01d6f13728f",
+    # OpenCL test-only revert (both CrOS and Android should ignore).
+    "d9ca61b6e7b9aa94d244b831a3cb6274d3839d1c",
+    # OpenCL-only partial revert in generic SemaDecl.cpp (should ignore).
+    "4f844e7881d86971cd31401d02a418235d18f456",
+    # OpenCL + AMDGPU + ReleaseNotes.rst revert + feature additions (ignore).
+    "423bdb2bf257e19271d62e60b6339d84b8ce05aa",
+    # Generic InstCombine revert citing an OpenCL test failure (should care).
+    "0f9df062ece2419258ecf06cc906f8c79d9b13cd",
+    # Generic VectorCombine revert touching an OpenCL test (should care).
+    "88c6448fa265e5f50d92251202ab57458ca23064",
+    # OpenCL-titled refactor (with revert) touching Clang AST/Sema/CG (care).
+    "cf38cc029371fae16129f2a8b30e556d0d10f6c3",
     # Intersections of dont care categories (reverts/relands).
     "ce553ab69f0f1bad780c6f0f8b4e14d71121b274",
     "c25e77436ea44b4c980f4974dee8984298d13a08",
