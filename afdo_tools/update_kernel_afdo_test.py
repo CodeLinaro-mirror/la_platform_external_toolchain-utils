@@ -5,6 +5,7 @@
 """Tests for update_kernel_afdo."""
 
 import datetime
+import logging
 from pathlib import Path
 import shutil
 import tempfile
@@ -196,18 +197,34 @@ class Test(unittest.TestCase):
             update_kernel_afdo.write_afdo_descriptor_file(file_path, contents)
         )
 
-    @mock.patch.object(update_kernel_afdo, "git_checkout", autospec=True)
-    def test_update_afdo_for_channel_respects_skip_lists(
+    @staticmethod
+    def _make_branches(
+        *, canary: int, beta: int, stable: int
+    ) -> dict[git_utils.Channel, git_utils.ChannelBranch]:
+        return {
+            git_utils.Channel.CANARY: git_utils.ChannelBranch(
+                "cros", canary, "main"
+            ),
+            git_utils.Channel.BETA: git_utils.ChannelBranch(
+                "cros", beta, f"release-R{beta}-16868.B"
+            ),
+            git_utils.Channel.STABLE: git_utils.ChannelBranch(
+                "cros", stable, f"release-R{stable}-16836.B"
+            ),
+        }
+
+    def _setup_update_dir(
         self,
-        git_checkout: mock.MagicMock,
-    ) -> None:
+        initial_amd_mappings: dict[update_kernel_afdo.KernelVersion, str],
+    ) -> tuple[Path, Path]:
         tmpdir = self.make_tempdir()
         cfg_file = tmpdir / "afdo_tools" / "update_kernel_afdo.cfg"
         cfg_file.parent.mkdir()
+        amd_kvers = " ".join(str(k) for k in initial_amd_mappings)
         cfg_file.write_text(
             textwrap.dedent(
-                """
-                AMD_KVERS="5.4 5.10 6.1 6.6"
+                f"""
+                AMD_KVERS="{amd_kvers}"
                 ARM_KVERS=""
                 AMD_METADATA_FILE="amd.json"
                 ARM_METADATA_FILE="arm.json"
@@ -216,13 +233,22 @@ class Test(unittest.TestCase):
             encoding="utf-8",
         )
         (tmpdir / "arm.json").write_text("{}\n", encoding="utf-8")
+        amd_metadata = tmpdir / "amd.json"
+        update_kernel_afdo.write_afdo_descriptor_file(
+            amd_metadata, initial_amd_mappings
+        )
+        return tmpdir, amd_metadata
+
+    @mock.patch.object(update_kernel_afdo, "git_checkout", autospec=True)
+    def test_update_afdo_for_channel_respects_skip_lists(
+        self,
+        git_checkout: mock.MagicMock,
+    ) -> None:
         kver_5_4 = update_kernel_afdo.KernelVersion(5, 4)
         kver_5_10 = update_kernel_afdo.KernelVersion(5, 10)
         kver_6_1 = update_kernel_afdo.KernelVersion(6, 1)
         kver_6_6 = update_kernel_afdo.KernelVersion(6, 6)
-        amd_metadata = tmpdir / "amd.json"
-        update_kernel_afdo.write_afdo_descriptor_file(
-            amd_metadata,
+        tmpdir, amd_metadata = self._setup_update_dir(
             {
                 kver_5_4: "old-5_4",
                 kver_5_10: "old-5_10",
@@ -255,7 +281,7 @@ class Test(unittest.TestCase):
                 max_profile_age=datetime.timedelta(days=10),
             ),
             git_utils.Channel.STABLE,
-            git_utils.ChannelBranch("cros", 156, "release-R156-16836.B"),
+            self._make_branches(canary=159, beta=158, stable=156),
             skipped_versions={
                 156: ((update_kernel_afdo.Arch.AMD64, kver_6_1),),
                 154: (amd64_6_6,),
@@ -282,3 +308,135 @@ class Test(unittest.TestCase):
                 kver_6_6: fresh.file_name_no_suffix,
             },
         )
+
+    @mock.patch.object(update_kernel_afdo, "git_checkout", autospec=True)
+    def test_update_afdo_for_channel_late_beta_staleness(
+        self,
+        _git_checkout: mock.MagicMock,
+    ) -> None:
+        kver_5_4 = update_kernel_afdo.KernelVersion(5, 4)
+        kver_5_10 = update_kernel_afdo.KernelVersion(5, 10)
+        kver_6_6 = update_kernel_afdo.KernelVersion(6, 6)
+        now = datetime.datetime(2026, 11, 27, tzinfo=datetime.timezone.utc)
+        selection_info = update_kernel_afdo.ProfileSelectionInfo(
+            now=now,
+            max_profile_age=datetime.timedelta(days=10),
+        )
+        stale_157 = update_kernel_afdo.KernelGsProfile.from_file_name(
+            now - datetime.timedelta(days=18),
+            "R157-16852.10-1793585428.afdo.xz",
+        )
+        stale_158 = update_kernel_afdo.KernelGsProfile.from_file_name(
+            now - datetime.timedelta(days=11),
+            "R158-16868.13-1794795092.afdo.xz",
+        )
+        fresh_158 = update_kernel_afdo.KernelGsProfile.from_file_name(
+            now - datetime.timedelta(days=2),
+            "R158-16868.20-1795500000.afdo.xz",
+        )
+        stale_160 = update_kernel_afdo.KernelGsProfile.from_file_name(
+            now - datetime.timedelta(days=11),
+            "R160-16900.0-1794795092.afdo.xz",
+        )
+        no_profiles: list[update_kernel_afdo.KernelGsProfile] = []
+        early_beta = self._make_branches(canary=159, beta=158, stable=156)
+        late_beta = self._make_branches(canary=160, beta=158, stable=156)
+
+        cases = (
+            (
+                "late_beta_exempt_stale_and_fresh",
+                git_utils.Channel.BETA,
+                late_beta,
+                {kver_5_4: [stale_158], kver_5_10: [fresh_158]},
+                False,
+                logging.WARNING,
+            ),
+            (
+                "early_beta_exempt_kernel_stale",
+                git_utils.Channel.BETA,
+                early_beta,
+                {kver_5_4: [stale_158]},
+                True,
+                logging.ERROR,
+            ),
+            (
+                "late_beta_non_exempt_kernel_stale",
+                git_utils.Channel.BETA,
+                late_beta,
+                {kver_6_6: [stale_158]},
+                True,
+                logging.ERROR,
+            ),
+            (
+                "late_beta_exempt_kernel_missing",
+                git_utils.Channel.BETA,
+                late_beta,
+                {kver_5_4: no_profiles},
+                True,
+                logging.ERROR,
+            ),
+            (
+                "late_beta_exempt_kernel_stale_fallback",
+                git_utils.Channel.BETA,
+                late_beta,
+                {kver_5_4: [stale_157]},
+                True,
+                logging.ERROR,
+            ),
+            (
+                "canary_exempt_kernel_stale",
+                git_utils.Channel.CANARY,
+                late_beta,
+                {kver_5_4: [stale_160]},
+                True,
+                logging.ERROR,
+            ),
+        )
+        gs_base = update_kernel_afdo.Arch.AMD64.cwp_gs_location
+        for (
+            name,
+            channel,
+            branches,
+            profiles_by_kver,
+            expect_failure,
+            expected_level,
+        ) in cases:
+            with self.subTest(name=name):
+                initial = {k: f"old-{k}" for k in profiles_by_kver}
+                tmpdir, amd_metadata = self._setup_update_dir(initial)
+                fetcher = mock.create_autospec(
+                    update_kernel_afdo.KernelProfileFetcher, instance=True
+                )
+                fetcher.fetch.side_effect = {
+                    f"{gs_base}/{k}": v for k, v in profiles_by_kver.items()
+                }.__getitem__
+                with self.assertLogs(level=expected_level) as logs:
+                    result = update_kernel_afdo.update_afdo_for_channel(
+                        fetcher,
+                        tmpdir,
+                        selection_info,
+                        channel,
+                        branches,
+                        skipped_versions={},
+                        skipped_channel_versions=(
+                            update_kernel_afdo.SKIPPED_CHANNEL_VERSIONS
+                        ),
+                    )
+                self.assertEqual(
+                    result,
+                    update_kernel_afdo.UpdateResult(
+                        made_changes=any(profiles_by_kver.values()),
+                        had_failures=expect_failure,
+                    ),
+                )
+                self.assertEqual(
+                    {r.levelno for r in logs.records},
+                    {expected_level},
+                )
+                self.assertEqual(
+                    update_kernel_afdo.read_afdo_descriptor_file(amd_metadata),
+                    {
+                        k: v[0].file_name_no_suffix if v else initial[k]
+                        for k, v in profiles_by_kver.items()
+                    },
+                )

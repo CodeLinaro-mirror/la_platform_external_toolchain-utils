@@ -404,13 +404,16 @@ def fetch_and_validate_newest_afdo_artifact(
     kernel_version: KernelVersion,
     branch: git_utils.ChannelBranch,
     channel: git_utils.Channel,
+    allow_stale: bool,
 ) -> tuple[str, bool] | None:
     """Tries to update one AFDO profile on a branch.
 
     Returns:
         None if something failed, and the update couldn't be completed.
-        Otherwise, this returns a tuple of (profile_name, is_old). If `is_old`
-        is True, this function logs an error.
+        Otherwise, this returns a tuple of (profile_name, had_error). If
+        `had_error` is True, this function logs an error. When `allow_stale` is
+        True and the profile is from `branch.release_number`, staleness logs a
+        warning instead of an error.
     """
     newest_artifact = find_newest_afdo_artifact(
         fetcher, arch, kernel_version, branch.release_number
@@ -439,16 +442,33 @@ def fetch_and_validate_newest_afdo_artifact(
         branch.release_number,
     )
     age = selection_info.now - newest_artifact.gs_timestamp
-    is_old = False
+    had_error = False
     if age > selection_info.max_profile_age:
-        is_old = True
-        logging.error(
-            "Profile %s is %s old. The configured limit is %s.",
-            newest_artifact.file_name,
-            age,
-            selection_info.max_profile_age,
-        )
-    return newest_artifact.file_name_no_suffix, is_old
+        # Only tolerate staleness for the target milestone itself; if M never
+        # produced a profile, keep a stale M-1 fallback (from above) an error.
+        if allow_stale and (
+            newest_artifact.release_number == branch.release_number
+        ):
+            logging.warning(
+                "Profile %s is %s old. The configured limit is %s, but "
+                "staleness is allowed for %s/%s on %s (M%d).",
+                newest_artifact.file_name,
+                age,
+                selection_info.max_profile_age,
+                arch,
+                kernel_version,
+                channel,
+                branch.release_number,
+            )
+        else:
+            had_error = True
+            logging.error(
+                "Profile %s is %s old. The configured limit is %s.",
+                newest_artifact.file_name,
+                age,
+                selection_info.max_profile_age,
+            )
+    return newest_artifact.file_name_no_suffix, had_error
 
 
 def remove_untracked_mappings(
@@ -464,13 +484,14 @@ def update_afdo_for_channel(
     toolchain_utils: Path,
     selection_info: ProfileSelectionInfo,
     channel: git_utils.Channel,
-    branch: git_utils.ChannelBranch,
+    branches: Mapping[git_utils.Channel, git_utils.ChannelBranch],
     skipped_versions: Mapping[int, Iterable[tuple[Arch, KernelVersion]]],
     skipped_channel_versions: Mapping[
         git_utils.Channel, Iterable[tuple[Arch, KernelVersion]]
     ],
 ) -> UpdateResult:
     """Updates AFDO on the given channel."""
+    branch = branches[channel]
     git_checkout(toolchain_utils, branch)
     update_cfgs = read_update_cfg_file(
         toolchain_utils,
@@ -481,6 +502,20 @@ def update_afdo_for_channel(
         *skipped_versions.get(branch.release_number, ()),
         *skipped_channel_versions.get(channel, ()),
     }
+    # If we're on a beta whose next milestone has branched, propagate
+    # `skipped_channel_versions[STABLE]` as allow-stale (not skipped): Extended
+    # Support kernels lose CWP exports once the branch hits CrOS Stable, yet we
+    # still want fresh profiles to roll (e.g., for LTS); see b/592609439.
+    allow_stale_versions: set[tuple[Arch, KernelVersion]] = set()
+    if channel == git_utils.Channel.BETA:
+        canary_release = branches[git_utils.Channel.CANARY].release_number
+        # NOTE: beta/stable in `branches` are synthetic 4-week AFDO channels
+        # (even milestones only), so 'beta' here may already be CrOS' 'stable'.
+        if canary_release - branch.release_number > 1:
+            allow_stale_versions = set(
+                skipped_channel_versions.get(git_utils.Channel.STABLE, ())
+            )
+
     made_changes = False
     had_failures = False
     for arch, cfg in update_cfgs.items():
@@ -506,14 +541,15 @@ def update_afdo_for_channel(
                 kernel_version,
                 branch,
                 channel,
+                allow_stale=(arch, kernel_version) in allow_stale_versions,
             )
             if artifact_info is None:
                 # Assume that the problem was already logged.
                 had_failures = True
                 continue
 
-            newest_name, is_old = artifact_info
-            if is_old:
+            newest_name, had_error = artifact_info
+            if had_error:
                 # Assume that the problem was already logged, but continue to
                 # land this in case it makes a difference.
                 had_failures = True
@@ -663,7 +699,7 @@ def main(argv: list[str]) -> None:
                 worktree,
                 selection_info,
                 channel,
-                branch,
+                branches,
                 SKIPPED_VERSIONS,
                 SKIPPED_CHANNEL_VERSIONS,
             )
