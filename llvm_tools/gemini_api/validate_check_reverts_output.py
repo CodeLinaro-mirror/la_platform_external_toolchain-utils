@@ -462,6 +462,13 @@ GOLDEN_SHAS: tuple[str, ...] = (
     "88c6448fa265e5f50d92251202ab57458ca23064",
     # OpenCL-titled refactor (with revert) touching Clang AST/Sema/CG (care).
     "cf38cc029371fae16129f2a8b30e556d0d10f6c3",
+    # DEC Alpha reverts/relands (and non-architecture "alpha" controls).
+    # b/597337715: ASan shadow offset revert guarded by SANITIZER_ALPHA.
+    "faca265aae54b2149ef7933eb67e4dd5eebdf846",
+    # Clang Static Analyzer alpha.webkit.* checker revert (should care).
+    "107955daef51a3220162d8515b3813c1ff8ab520",
+    # Generic StreamChecker revert mentioning alpha.unix.Stream (should care).
+    "570bc5d291f92e19f6264262b02ddff1a2f2e09b",
     # Intersections of dont care categories (reverts/relands).
     "ce553ab69f0f1bad780c6f0f8b4e14d71121b274",
     "c25e77436ea44b4c980f4974dee8984298d13a08",

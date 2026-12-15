@@ -36,6 +36,14 @@
   OpenCL-only helpers). Note that generic changes merely reverted due to OpenCL
   test/buildbot failures, as well as changes to shared code that also affect
   non-OpenCL languages (such as C/C++), are NOT OpenCL-specific.
+- DEC Alpha-specific: Files or paths specific to the DEC Alpha CPU architecture
+  (e.g., `compiler-rt/lib/sanitizer_common/sanitizer_syscall_linux_alpha.inc`),
+  or generic files where changes only affect the DEC Alpha architecture (e.g.,
+  guarded by `SANITIZER_ALPHA` or `__alpha__`, or Alpha-only target/build
+  entries). Note that generic changes merely reverted due to Alpha CI/buildbot
+  failures, changes to shared code affecting other targets, and unrelated uses
+  of "alpha" (such as Clang Static Analyzer `alpha.*` checkers, alpha channels,
+  or alpha-renaming) are NOT DEC Alpha-specific.
 - Incidental supporting changes for another exempt category: Small supporting
   edits in shared headers, driver/frontend plumbing, build configs, helpers, or
   tests (e.g., target-specific enums, diagnostics, options, or constraint codes;
