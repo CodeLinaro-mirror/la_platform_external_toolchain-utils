@@ -1,16 +1,22 @@
-- AMDGPU-specific: Paths with `/Target/AMDGPU/` or `/amdgpu/`, or generic
-  files where changes only affect AMDGPU (e.g., guarded by AMDGPU checks or
-  AMDGPU intrinsics). Target-specific subdirectories within non-exempt top-level
-  directories (e.g., `libc/.../amdgpu/`) are fully exempt.
+- Exempt target architectures (AMDGPU, CUDA/NVPTX, DEC Alpha, LoongArch, MIPS):
+  Files or paths specific to these architectures, including `/Target/<Arch>/` or
+  `/<Arch>/` (e.g., `AMDGPU`, `amdgpu`, `NVPTX`, `LoongArch`, `Mips`),
+  target-specific subdirectories within non-exempt top-level directories (e.g.,
+  `libc/.../amdgpu/`, `libc/.../cuda/`, `libc/.../nvptx/`), and
+  architecture-specific runtime files (e.g.,
+  `compiler-rt/lib/sanitizer_common/sanitizer_syscall_linux_alpha.inc`); or
+  generic files where changes only affect these architectures (e.g., guarded by
+  target checks, intrinsics, macros such as `SANITIZER_ALPHA` or `__alpha__`, or
+  target-only build entries).
+  - For CUDA/NVPTX, this also includes paths related to CUDA offload or CUDA
+    support (e.g., CUDA runtime, headers, or CUDA-specific codegen).
+  - For DEC Alpha, unrelated uses of "alpha" (such as Clang Static Analyzer
+    `alpha.*` checkers, alpha channels, or alpha-renaming) are NOT exempt.
+  - Note that generic changes merely reverted due to an exempt architecture's
+    CI/buildbot failures, as well as changes to shared code affecting other
+    targets, are NOT exempt.
 - Flang-specific: Paths with `flang/`, or generic files where changes only
   affect Flang.
-- CUDA/NVPTX-specific: Paths with `/Target/NVPTX/`, `/NVPTX/`, or paths related
-  to CUDA offload or CUDA support (e.g., CUDA runtime, headers, or
-  CUDA-specific codegen). Target-specific subdirectories within non-exempt
-  top-level directories (e.g., `libc/.../cuda/` or `libc/.../nvptx/`) are fully
-  exempt.
-- LoongArch-specific: Paths with `/Target/LoongArch/` or `/LoongArch/`, or
-  generic files where changes only affect LoongArch.
 - libclc-specific: Paths with `libclc/`, or generic files where changes only
   affect libclc.
 - COFF/DirectX/HLSL-specific: Paths with `/Target/DirectX/`, `/DirectX/`,
@@ -18,8 +24,6 @@
   changes only affect COFF, DirectX, or HLSL.
 - MLIR-specific: Paths with `mlir/`, or other files (such as build or test
   tooling configs) where changes only affect or are made to support MLIR.
-- MIPS-specific: Paths with `/Target/Mips/` or `/Mips/`, or generic files where
-  changes only affect MIPS.
 - Fuchsia-specific: Fuchsia-specific files or paths (e.g., paths containing
   `Fuchsia` or `fuchsia`, such as `clang/cmake/caches/Fuchsia*.cmake`,
   Fuchsia driver/toolchain/runtime files, or `clang-tidy/fuchsia/`), or generic
@@ -36,14 +40,6 @@
   OpenCL-only helpers). Note that generic changes merely reverted due to OpenCL
   test/buildbot failures, as well as changes to shared code that also affect
   non-OpenCL languages (such as C/C++), are NOT OpenCL-specific.
-- DEC Alpha-specific: Files or paths specific to the DEC Alpha CPU architecture
-  (e.g., `compiler-rt/lib/sanitizer_common/sanitizer_syscall_linux_alpha.inc`),
-  or generic files where changes only affect the DEC Alpha architecture (e.g.,
-  guarded by `SANITIZER_ALPHA` or `__alpha__`, or Alpha-only target/build
-  entries). Note that generic changes merely reverted due to Alpha CI/buildbot
-  failures, changes to shared code affecting other targets, and unrelated uses
-  of "alpha" (such as Clang Static Analyzer `alpha.*` checkers, alpha channels,
-  or alpha-renaming) are NOT DEC Alpha-specific.
 - Incidental supporting changes for another exempt category: Small supporting
   edits in shared headers, driver/frontend plumbing, build configs, helpers, or
   tests (e.g., target-specific enums, diagnostics, options, or constraint codes;
