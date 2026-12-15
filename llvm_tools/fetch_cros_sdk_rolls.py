@@ -24,8 +24,12 @@ from cros_utils import gs
 def fetch_all_sdk_manifest_paths() -> list[str]:
     """Fetches all paths of SDK manifests; newer = later in the return value."""
     # These are named so that sorted order == newest last.
+    # `gsutil ls` expands directory prefixes matching the glob, so filter to
+    # direct children of `gs://chromiumos-sdk/` (3 slashes total).
     return sorted(
-        x.gs_path for x in gs.ls("gs://chromiumos-sdk/cros-sdk-20??.*.Manifest")
+        x.gs_path
+        for x in gs.ls("gs://chromiumos-sdk/cros-sdk-20??.*.Manifest")
+        if x.gs_path.count("/") == 3
     )
 
 
