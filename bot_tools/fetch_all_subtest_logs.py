@@ -82,6 +82,10 @@ def find_gs_links_in_test_log(log: dict[str, Any]) -> list[str]:
                 .get("gs_url")
             )
             if gs_url:
+                if not isinstance(gs_url, str) or not gs_url.startswith(
+                    "gs://"
+                ):
+                    raise ValueError(f"Unexpected gs_url value: {gs_url!r}")
                 results.append(gs_url)
     if not results:
         raise ValueError(

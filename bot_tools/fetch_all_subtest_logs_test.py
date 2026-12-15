@@ -72,7 +72,7 @@ class Test(unittest.TestCase):
                     {
                         "Results": {
                             "log_data": {
-                                "gs_url": "gs_url_1",
+                                "gs_url": "gs://bucket/gs_url_1",
                             }
                         }
                     },
@@ -84,11 +84,31 @@ class Test(unittest.TestCase):
                     {
                         "Results": {
                             "log_data": {
-                                "gs_url": "gs_url_2",
+                                "gs_url": "gs://bucket/gs_url_2",
                             }
                         }
                     },
                 ],
             }
         )
-        self.assertEqual(results, ["gs_url_1", "gs_url_2"])
+        self.assertEqual(
+            results, ["gs://bucket/gs_url_1", "gs://bucket/gs_url_2"]
+        )
+
+    def test_gs_link_finding_rejects_invalid_gs_urls(self) -> None:
+        for invalid_url in ("/local/path", "-flag", 123):
+            with self.subTest(gs_url=invalid_url):
+                with self.assertRaisesRegex(ValueError, "Unexpected gs_url"):
+                    main.find_gs_links_in_test_log(
+                        {
+                            "suite-name-1": [
+                                {
+                                    "Results": {
+                                        "log_data": {
+                                            "gs_url": invalid_url,
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    )
