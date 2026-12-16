@@ -35,9 +35,7 @@ $ ./pgo_rust.py upload-profdata  # upload profdata to localmirror
 ```
 
 The benchmark steps aren't strictly necessary, but are recommended and will
-upload benchmark data to
-
-gs://chromeos-toolchain-artifacts/rust-pgo/benchmarks/{rust_version}/
+write benchmark data to `/tmp/rust-pgo/benchmarks/`.
 
 Currently by default ripgrep 13.0.0 is used as both the crate to build using an
 instrumented Rust while generating profdata, and the crate to build to
@@ -68,18 +66,10 @@ gs://chromeos-localmirror/distfiles/rust-pgo-{rust-version}-llvm.profdata.xz
 gs://chromeos-localmirror/distfiles/
   rust-pgo-{rust-version}-frontend.profdata.xz
 
-But we can store other data elsewhere, like gs://chromeos-toolchain-artifacts.
-
 GS locations:
 
 {GS_PERMANENT_BASE}/crates/ - store crates we may use for generating profiles or
 benchmarking PGO optimized Rust compilers
-
-{GS_TEMP_BASE}/benchmarks/{rust_version}/nopgo/
-  {bench_crate_name}-{bench_crate_version}-{triple}
-
-{GS_TEMP_BASE}/benchmarks/{rust_version}/{crate_name}-{crate_version}/
-  {bench_crate_name}-{bench_crate_version}-{triple}
 
 Local locations:
 
@@ -93,10 +83,10 @@ Local locations:
 
 {LOCAL_BASE}/profdata/{crate_name}-{crate_version}/frontend.profdata
 
-{LOCAL_BASE}/benchmarks/{rust_version}/nopgo/
+{LOCAL_BASE}/benchmarks/nopgo/
   {bench_crate_name}-{bench_crate_version}-{triple}
 
-{LOCAL_BASE}/benchmarks/{rust_version}/{crate_name}-{crate_version}/
+{LOCAL_BASE}/benchmarks/{crate_name}-{crate_version}/
   {bench_crate_name}-{bench_crate_version}-{triple}
 
 {LOCAL_BASE}/llvm.profdata     - must go here to be used by Rust ebuild
@@ -130,7 +120,6 @@ TARGET_TRIPLES = [
 LOCAL_BASE = Path("/tmp/rust-pgo")
 
 GS_PERMANENT_BASE = PurePosixPath("/chromeos-localmirror/distfiles/rust-pgo")
-GS_TEMP_BASE = PurePosixPath("/chromeos-toolchain-artifacts/rust-pgo")
 
 GS_DISTFILES = PurePosixPath("/chromeos-localmirror/distfiles")
 
@@ -451,13 +440,7 @@ def benchmark_nopgo(args: argparse.Namespace) -> None:
             ),
         )
 
-    rust_version = get_rust_version()
-    dest_directory = (
-        GS_TEMP_BASE / "benchmarks" / rust_version / f"nopgo{args.suffix}"
-    )
-    logging.info("Uploading benchmark data")
-    for file in time_directory.iterdir():
-        gs.cp(time_directory / file.name, f"gs:/{dest_directory / file.name}")
+    logging.info("Benchmark data written to %s", time_directory)
 
 
 def benchmark_pgo(args: argparse.Namespace) -> None:
@@ -516,16 +499,7 @@ def benchmark_pgo(args: argparse.Namespace) -> None:
             ),
         )
 
-    rust_version = get_rust_version()
-    dest_directory = (
-        GS_TEMP_BASE
-        / "benchmarks"
-        / rust_version
-        / f"{args.crate_name}-{args.crate_version}{args.suffix}"
-    )
-    logging.info("Uploading benchmark data")
-    for file in time_directory.iterdir():
-        gs.cp(time_directory / file.name, f"gs:/{dest_directory / file.name}")
+    logging.info("Benchmark data written to %s", time_directory)
 
 
 def upload_profdata_impl(
@@ -614,9 +588,8 @@ def main(argv: list[str]) -> int:
 
     parser_benchmark_nopgo = subparsers.add_parser(
         "benchmark-nopgo",
-        help="Build the Rust compiler without PGO, benchmark "
-        "the build of the indicated crate, and upload "
-        "the benchmark data.",
+        help="Build the Rust compiler without PGO and benchmark "
+        "the build of the indicated crate.",
     )
     parser_benchmark_nopgo.set_defaults(func=benchmark_nopgo)
     parser_benchmark_nopgo.add_argument(
@@ -629,18 +602,11 @@ def main(argv: list[str]) -> int:
         default=CRATE_VERSION,
         help="Version of the crate whose benchmark to build",
     )
-    parser_benchmark_nopgo.add_argument(
-        "--suffix",
-        default="",
-        help="Suffix to distinguish benchmarks and profdata with identical "
-        "rustc versions",
-    )
 
     parser_benchmark_pgo = subparsers.add_parser(
         "benchmark-pgo",
         help="Build the Rust compiler using PGO with the indicated "
-        "profdata files, benchmark the build of the indicated crate, "
-        "and upload the benchmark data.",
+        "profdata files and benchmark the build of the indicated crate.",
     )
     parser_benchmark_pgo.set_defaults(func=benchmark_pgo)
     parser_benchmark_pgo.add_argument(
@@ -663,12 +629,6 @@ def main(argv: list[str]) -> int:
         default=CRATE_VERSION,
         help="Version of the crate whose profile to use",
     )
-    parser_benchmark_pgo.add_argument(
-        "--suffix",
-        default="",
-        help="Suffix to distinguish benchmarks and profdata with identical "
-        "rustc versions",
-    )
 
     parser_upload_profdata = subparsers.add_parser(
         "upload-profdata", help="Upload the profdata files"
@@ -687,8 +647,7 @@ def main(argv: list[str]) -> int:
     parser_upload_profdata.add_argument(
         "--suffix",
         default="",
-        help="Suffix to distinguish benchmarks and profdata with identical "
-        "rustc versions",
+        help="Suffix to distinguish profdata with identical rustc versions",
     )
 
     args = parser.parse_args(argv)
